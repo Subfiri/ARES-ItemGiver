@@ -162,6 +162,15 @@ BLOCKED_TECH_NAMES: set[str] = {
     "DA_Item_ResourceGenerator_03",  # Scrappy (cat=16)
     "DA_Item_ResourceGenerator_04",  # Scrappy (cat=16)
     "DA_Item_ResourceGenerator_05",  # Scrappy (cat=16)
+    # RecycleStation is absent from workshop.json (non-functional in-game)
+    "DA_Item_RecycleStation_01",
+    "DA_Item_ChamberStation_RecycleStation_02",
+    "DA_Item_ChamberStation_RecycleStation_03",
+    # ResearchStation is not in workshop.json stationOrder (breaks workshop menu)
+    "DA_Item_ChamberStation_ResearchStation_01",
+    "DA_Item_ChamberStation_ResearchStation_02",
+    "DA_Item_ChamberStation_ResearchStation_03",
+    "DA_Item_ChamberStation_ResearchStation_04",
 }
 
 # Verified exact icon aliases (tech_name -> lowercase icon stem without .png)
@@ -200,7 +209,89 @@ CATEGORIES = [
     "Гранаты / метаемое",
     "Расходники",
     "Патроны",
+    "Верстаки",
     "Прочее",
+]
+
+# Workshop stations matching ARES-Server workshop.json stationOrder.
+# RecycleStation (absent from workshop.json) and ResearchStation (breaks workshop menu) are excluded.
+WORKSHOP_STATIONS: List[Dict[str, Any]] = [
+    {
+        "tech": "DA_Item_Smelter_01",
+        "name": "Верстак",
+        "en_name": "Workbench",
+        "note": "Станция мастерской (workshop.json). Выдача через inventory add.",
+        "tiers": {
+            "I": "DA_Item_Smelter_01",
+        },
+    },
+    {
+        "tech": "DA_Item_WeaponBench_01",
+        "name": "Оружейный верстак",
+        "en_name": "Gunsmith",
+        "note": "Станция мастерской (workshop.json). Выдача через inventory add.",
+        "tiers": {
+            "I": "DA_Item_WeaponBench_01",
+            "II": "DA_Item_WeaponBench_02",
+            "III": "DA_Item_WeaponBench_03",
+            "IV": "DA_Item_ChamberStation_WeaponBench_04",
+        },
+    },
+    {
+        "tech": "DA_Item_ArmorBench_01",
+        "name": "Верстак снаряжения",
+        "en_name": "Gear Bench",
+        "note": "Станция мастерской (workshop.json). Выдача через inventory add.",
+        "tiers": {
+            "I": "DA_Item_ArmorBench_01",
+            "II": "DA_Item_ChamberStation_ArmorBench_02",
+            "III": "DA_Item_ChamberStation_ArmorBench_03",
+        },
+    },
+    {
+        "tech": "DA_Item_ItemBench_01",
+        "name": "Станция утилит",
+        "en_name": "Utility Station",
+        "note": "Станция мастерской (workshop.json). Выдача через inventory add.",
+        "tiers": {
+            "I": "DA_Item_ItemBench_01",
+            "II": "DA_Item_ItemBench_02",
+            "III": "DA_Item_ItemBench_03",
+        },
+    },
+    {
+        "tech": "DA_Item_PotionStation_01",
+        "name": "Медлаборатория",
+        "en_name": "Medical Lab",
+        "note": "Станция мастерской (workshop.json). Выдача через inventory add.",
+        "tiers": {
+            "I": "DA_Item_PotionStation_01",
+            "II": "DA_Item_ChamberStation_PotionStation_02",
+            "III": "DA_Item_ChamberStation_PotionStation_03",
+        },
+    },
+    {
+        "tech": "DA_Item_AssemblyStation_01",
+        "name": "Очиститель",
+        "en_name": "Refiner",
+        "note": "Станция мастерской (workshop.json). Выдача через inventory add.",
+        "tiers": {
+            "I": "DA_Item_AssemblyStation_01",
+            "II": "DA_Item_ChamberStation_AssemblyStation_02",
+            "III": "DA_Item_ChamberStation_AssemblyStation_03",
+        },
+    },
+    {
+        "tech": "DA_Item_ExplosiveBench_01",
+        "name": "Станция взрывчатки",
+        "en_name": "Explosives Station",
+        "note": "Станция мастерской (workshop.json). Выдача через inventory add.",
+        "tiers": {
+            "I": "DA_Item_ExplosiveBench_01",
+            "II": "DA_Item_ChamberStation_ExplosiveBench_02",
+            "III": "DA_Item_ChamberStation_ExplosiveBench_03",
+        },
+    },
 ]
 
 
@@ -568,6 +659,29 @@ def load_catalog(gd_dir: Path = GAMEDATA_DIR) -> Tuple[List[ItemEntry], Dict[str
                 asset_id=aid,
                 en_name=en_name,
             ))
+
+    # 6.5 Верстаки (grouped stations from workshop.json stationOrder)
+    station_asset_by_tech: Dict[str, int] = {
+        str(u.get("technicalName", "")): int(u.get("assetId") or 0)
+        for u in usable if isinstance(u, dict) and u.get("technicalName")
+    }
+    for st in WORKSHOP_STATIONS:
+        base_tech = st["tech"]
+        tiers = dict(st["tiers"])
+        add_item(ItemEntry(
+            category="Верстаки",
+            display_name=st["name"],
+            tech_name=base_tech,
+            asset_id=station_asset_by_tech.get(base_tech, 0),
+            note=st.get("note") or "",
+            tiers=tiers,
+            en_name=st["en_name"],
+            command_mode="station_add",
+            default_qty=1,
+            max_stack=1,
+        ))
+        for _t_tech in tiers.values():
+            seen_tech.add(_t_tech)
 
     # 7. Прочее
     for group_list, note in [
@@ -1890,6 +2004,8 @@ def _make_handler(state: AppState):
                         qty = clamp_level(raw_qty)
                     elif command_mode == "experience_set":
                         qty = max(0, min(2000000000, raw_qty))
+                    elif command_mode in ("station_add", "skills_reset"):
+                        qty = 1
                     else:
                         qty = max(1, min(2000000000, raw_qty))
                 except (ValueError, TypeError):
@@ -1990,7 +2106,12 @@ def _make_handler(state: AppState):
                         command_mode = str(entry.get("commandMode") or (it_obj.command_mode if it_obj else "inventory_add")).strip()
                         try:
                             raw_qty = int(entry.get("qty") or 1)
-                            qty = max(0, min(2000000000, raw_qty)) if command_mode == "experience_set" else max(1, min(2000000000, raw_qty))
+                            if command_mode in ("station_add", "skills_reset"):
+                                qty = 1
+                            elif command_mode == "experience_set":
+                                qty = max(0, min(2000000000, raw_qty))
+                            else:
+                                qty = max(1, min(2000000000, raw_qty))
                         except (ValueError, TypeError):
                             qty = 1
                         if not raw_tech or raw_tech in BLOCKED_TECH_NAMES:

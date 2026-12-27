@@ -1711,6 +1711,7 @@
       "Гранаты / метаемое": "Throwables",
       "Расходники": "Consumables",
       "Патроны": "Ammo",
+      "Верстаки": "Stations",
       "Прочее": "Other",
     };
 
@@ -1764,6 +1765,9 @@
         tierWord: (t) => `ТИР ${t}`,
         tiersBadge: (l) => `Тиры ${l}`,
         tierBlockLabel: "Тир оружия (V = Amplified)",
+        stationLevelLabel: "Уровень верстака",
+        stationTierWord: (t) => `УР. ${t}`,
+        stationLevelsBadge: (l) => `Уровни ${l}`,
         tierVTitle: "Усиленный вариант (Amplified)",
         modsLabel: "Обвесы / моды",
         modsBest: "Лучшие",
@@ -1853,6 +1857,9 @@
         tierWord: (t) => `TIER ${t}`,
         tiersBadge: (l) => `Tiers ${l}`,
         tierBlockLabel: "Weapon Tier (V = Amplified)",
+        stationLevelLabel: "Station Level",
+        stationTierWord: (t) => `LVL ${t}`,
+        stationLevelsBadge: (l) => `Levels ${l}`,
         tierVTitle: "Amplified variant (Tier V)",
         modsLabel: "Attachments / Mods",
         modsBest: "Best",
@@ -2771,8 +2778,9 @@
         enSub.style.display = "none";
       }
 
+      const isStation = it.commandMode === "station_add";
       let badges = `<span class="badge">${esc(catLabel(it.category, false))}</span>`;
-      if (it.isWeapon && it.tierLabel) badges += `<span class="badge cyan">${esc(tr("tiersBadge")(it.tierLabel))}</span>`;
+      if (it.isWeapon && it.tierLabel) badges += `<span class="badge cyan">${esc(isStation ? tr("stationLevelsBadge")(it.tierLabel) : tr("tiersBadge")(it.tierLabel))}</span>`;
       if (it.note && state.lang === "ru") badges += `<span class="badge">${esc(it.note)}</span>`;
       el("detailBadges").innerHTML = badges;
       const pLabels = itemPerkLabels(it);
@@ -2787,10 +2795,13 @@
         el("previewBody").innerHTML = `<div class="no-icon-ph">${SILHOUETTE_SVG}<span>${esc(tr("iconMissing"))}</span></div>`;
       }
 
+      const tierLbl = el("tierBlockLabel");
+      if (tierLbl) tierLbl.textContent = isStation ? tr("stationLevelLabel") : tr("tierBlockLabel");
+
       const pill = el("previewTierPill");
       if (it.isWeapon) {
         pill.style.display = "block";
-        pill.textContent = tr("tierWord")(state.selectedTier);
+        pill.textContent = isStation ? tr("stationTierWord")(state.selectedTier) : tr("tierWord")(state.selectedTier);
       } else {
         pill.style.display = "none";
       }
@@ -2809,6 +2820,9 @@
     function safeQty() {
       const it = state.selectedItem;
       const mode = it ? (it.commandMode || "inventory_add") : "inventory_add";
+      if (mode === "station_add" || mode === "skills_reset") {
+        return 1;
+      }
       if (mode === "experience_level") {
         return clampLevel(el("qtyInput").value);
       }
@@ -2829,8 +2843,9 @@
       const qtyLabel = el("qtyLabel");
       const xpHint = el("xpHint");
 
-      qtyBlock.style.opacity = mode === "skills_reset" ? "0.45" : "1";
-      qtyBlock.style.pointerEvents = mode === "skills_reset" ? "none" : "auto";
+      const qtyLocked = mode === "skills_reset" || mode === "station_add";
+      qtyBlock.style.opacity = qtyLocked ? "0.45" : "1";
+      qtyBlock.style.pointerEvents = qtyLocked ? "none" : "auto";
       if (mode === "experience_level") {
         const totalXp = levelToTotalXp(qty);
         qtyLabel.textContent = tr("qtyLevelLabel");
@@ -2839,7 +2854,7 @@
       } else if (mode === "experience_set") {
         qtyLabel.textContent = tr("qtyXpLabel");
         xpHint.style.display = "none";
-      } else if (mode === "skills_reset") {
+      } else if (qtyLocked) {
         qtyLabel.textContent = tr("qtyNoneLabel");
         xpHint.style.display = "none";
       } else {
@@ -2892,6 +2907,8 @@
         el("fallbackCmd").textContent = `experience ${sampleAcc} set ${qty}`;
       } else if (mode === "skills_reset") {
         el("fallbackCmd").textContent = `skills ${sampleAcc} reset`;
+      } else if (mode === "station_add") {
+        el("fallbackCmd").textContent = `inventory ${sampleAcc} add ${currentTech()} 1`;
       } else {
         const mods = getSelectedModsList();
         const isCurrency = it.category === "Валюты";
