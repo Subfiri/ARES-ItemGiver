@@ -517,21 +517,6 @@
       color: var(--accent);
       display: none;
     }
-    .preview-icon-file {
-      position: absolute;
-      bottom: 6px;
-      left: 10px;
-      right: 10px;
-      z-index: 2;
-      font-size: 10px;
-      font-family: var(--mono);
-      color: #6b788b;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      text-align: right;
-      pointer-events: none;
-    }
 
     .detail-head h2 {
       font-size: 18px;
@@ -1355,7 +1340,6 @@
         <div class="preview-stage" id="previewStage">
           <div id="previewTierPill" class="preview-tier-pill"></div>
           <div id="previewBody"></div>
-          <div id="previewIconFile" class="preview-icon-file"></div>
         </div>
 
         <div class="detail-head">
@@ -2404,7 +2388,6 @@
         el("detailTech").textContent = "—";
         el("previewBody").innerHTML = `<div class="no-icon-ph">${SILHOUETTE_SVG}<span>${esc(tr("noSelection"))}</span></div>`;
         el("previewTierPill").style.display = "none";
-        el("previewIconFile").textContent = "";
         el("tierSeg").querySelectorAll(".tier-btn").forEach((b) => { b.disabled = true; b.classList.remove("active"); });
         renderModPicker();
         updateActionButtons();
@@ -2436,11 +2419,8 @@
 
       if (ic) {
         el("previewBody").innerHTML = `<img src="${iconUrl(ic)}" alt="${esc(title)}" />`;
-        const isExact = it.isWeapon && it.exactTiers && it.exactTiers[state.selectedTier];
-        el("previewIconFile").textContent = `${ic}${it.isWeapon ? (isExact ? " [exact]" : " [fallback]") : ""}`;
       } else {
         el("previewBody").innerHTML = `<div class="no-icon-ph">${SILHOUETTE_SVG}<span>${esc(tr("iconMissing"))}</span></div>`;
-        el("previewIconFile").textContent = tr("noIcon");
       }
 
       const pill = el("previewTierPill");
