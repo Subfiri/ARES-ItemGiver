@@ -955,6 +955,13 @@ def format_label_with_mods(label: str, mods: Optional[List[Tuple[Optional[int], 
     return clean
 
 
+def format_mods_cli(mods: Optional[List[Tuple[Optional[int], str]]]) -> str:
+    """Plain comma-separated technical names for ARES-Host --mods flag (no slot prefix)."""
+    if not mods:
+        return ""
+    return ",".join(t for _, raw in mods if (t := (raw or "").strip()))
+
+
 def build_command(
     account: str,
     tech_name: str,
@@ -971,7 +978,11 @@ def build_command(
         return f"experience {acc} set {q}"
     if command_mode == "skills_reset":
         return f"skills {acc} reset"
-    return f"inventory {acc} add {tech_name} {max(1, q)}"
+    cmd = f"inventory {acc} add {tech_name} {max(1, q)}"
+    mods_cli = format_mods_cli(mods)
+    if mods_cli:
+        cmd += f" --mods {mods_cli}"
+    return cmd
 
 
 def build_grant_commands(
@@ -989,15 +1000,9 @@ def build_grant_commands(
     acc = (account or "raider").strip() or "raider"
     eff_stack = 2000000000 if is_currency else max(1, int(max_stack or 1))
     chunks = split_into_stacks(q, eff_stack)
-    cmds: List[str] = []
-    for chunk in chunks[:MAX_STACK_CALLS]:
-        cmds.append(f"inventory {acc} add {tech_name} {chunk}")
-        if mods:
-            for _slot, mod_tech in mods:
-                mt = (mod_tech or "").strip()
-                if mt:
-                    cmds.append(f"inventory {acc} add {mt} {chunk}")
-    return cmds
+    mods_cli = format_mods_cli(mods)
+    mod_suffix = f" --mods {mods_cli}" if mods_cli else ""
+    return [f"inventory {acc} add {tech_name} {chunk}{mod_suffix}" for chunk in chunks[:MAX_STACK_CALLS]]
 
 
 def read_host_config(conf_path: Path = HOST_CONF_FILE) -> Tuple[int, Path]:

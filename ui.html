@@ -2938,18 +2938,19 @@
           el("fallbackCmd").textContent = state.lang === "en"
             ? `⚠ Too many stacks (${totalChunks} > ${MAX_STACK_CALLS}, max ${MAX_STACK_CALLS * effStack})`
             : `⚠ Слишком много стаков (${totalChunks} > ${MAX_STACK_CALLS}, макс. ${MAX_STACK_CALLS * effStack})`;
-        } else if (chunks.length === 1) {
-          const cmds = [`inventory ${sampleAcc} add ${currentTech()} ${chunks[0]}`];
-          for (const m of mods) cmds.push(`inventory ${sampleAcc} add ${m.tech} ${chunks[0]}`);
-          el("fallbackCmd").textContent = cmds.join("; ");
         } else {
-          const allSame = chunks.every((c) => c === chunks[0]);
-          const modNote = mods.length ? ` ${tr("modShort")(mods.length)}` : "";
-          if (allSame) {
-            el("fallbackCmd").textContent = `inventory ${sampleAcc} add ${currentTech()} ${chunks[0]}${modNote} (×${chunks.length})`;
+          const modsCli = mods.map((m) => (m.tech || "").trim()).filter(Boolean).join(",");
+          const modsFlag = modsCli ? ` --mods ${modsCli}` : "";
+          if (chunks.length === 1) {
+            el("fallbackCmd").textContent = `inventory ${sampleAcc} add ${currentTech()} ${chunks[0]}${modsFlag}`;
           } else {
-            const parts = chunks.map((c) => `${c}`).join(" + ");
-            el("fallbackCmd").textContent = `inventory ${sampleAcc} add ${currentTech()} [${parts}]${modNote}`;
+            const allSame = chunks.every((c) => c === chunks[0]);
+            if (allSame) {
+              el("fallbackCmd").textContent = `inventory ${sampleAcc} add ${currentTech()} ${chunks[0]}${modsFlag} (×${chunks.length})`;
+            } else {
+              const parts = chunks.map((c) => `${c}`).join(" + ");
+              el("fallbackCmd").textContent = `inventory ${sampleAcc} add ${currentTech()} [${parts}]${modsFlag}`;
+            }
           }
         }
       }
