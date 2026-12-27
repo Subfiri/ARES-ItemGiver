@@ -796,69 +796,213 @@
       transform: rotate(180deg);
       color: var(--accent);
     }
-    .mod-picker-list {
-      margin-top: 2px;
-      max-height: 260px;
-      overflow-y: auto;
-      background: #12161d;
+    .mod-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      background: rgba(7, 10, 14, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .mod-modal-backdrop.open {
+      display: flex;
+    }
+    .mod-modal {
+      width: min(1120px, calc(100vw - 56px));
+      max-height: calc(100vh - 56px);
+      background: #141921;
       border: 1px solid var(--border-2);
-      border-radius: 8px;
-      padding: 4px;
+      border-radius: 16px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .mod-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 16px 20px;
+      background: #11161d;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .mod-modal-title-wrap {
+      min-width: 0;
       display: flex;
       flex-direction: column;
       gap: 3px;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
-      z-index: 20;
+    }
+    .mod-modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mod-modal-sub {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mod-modal-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .mod-modal-search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .mod-modal-search {
+      width: 220px;
+      height: 36px;
+      padding: 0 30px 0 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border-2);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12.5px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .mod-modal-search:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(232, 163, 58, 0.16);
+    }
+    .mod-modal-search::placeholder {
+      color: var(--muted);
+    }
+    .mod-modal-search-clear {
+      position: absolute;
+      right: 8px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      display: none;
+      padding: 2px;
+    }
+    .mod-modal-search-clear:hover {
+      color: var(--text);
+    }
+    .mod-modal-close {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      border: 1px solid var(--border-2);
+      background: #1a212c;
+      color: var(--text);
+      font-size: 22px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+      flex-shrink: 0;
+    }
+    .mod-modal-close:hover {
+      background: rgba(248, 81, 73, 0.16);
+      border-color: rgba(248, 81, 73, 0.45);
+      color: #ff7b72;
+    }
+    .mod-modal-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 20px 22px;
       scrollbar-width: none;
       -ms-overflow-style: none;
     }
-    .mod-picker-list::-webkit-scrollbar {
+    .mod-modal-body::-webkit-scrollbar {
       display: none;
       width: 0;
       height: 0;
     }
-    .mod-opt {
+    .mod-modal-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .mod-modal-empty {
+      grid-column: 1 / -1;
+      padding: 36px 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .mod-card {
       width: 100%;
       display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 5px 7px;
-      border-radius: 6px;
-      border: 1px solid transparent;
-      background: transparent;
+      gap: 14px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #19202a;
       color: var(--text);
       text-align: left;
       cursor: pointer;
-      transition: background 0.12s ease, border-color 0.12s ease;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease, box-shadow 0.14s ease;
+      min-height: 92px;
     }
-    .mod-opt:hover {
-      background: #1d2430;
-      border-color: #2f3a4a;
+    .mod-card:hover {
+      background: #202836;
+      border-color: #364357;
+      transform: translateY(-1px);
     }
-    .mod-opt.active {
+    .mod-card.active {
       background: rgba(232, 163, 58, 0.12);
       border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(232, 163, 58, 0.35), 0 8px 20px rgba(0, 0, 0, 0.35);
     }
-    .mod-opt-icon {
-      width: 34px;
-      height: 34px;
+    .mod-card.is-none {
+      background: #151b23;
+      border-style: dashed;
+      border-color: #2f3948;
+    }
+    .mod-card.is-none:hover {
+      background: #1b222d;
+      border-color: #46546a;
+    }
+    .mod-card.is-none.active {
+      border-style: solid;
+      border-color: var(--accent);
+      background: rgba(232, 163, 58, 0.1);
+    }
+    .mod-card-icon {
+      width: 64px;
+      height: 64px;
       flex-shrink: 0;
-      border-radius: 6px;
+      border-radius: 10px;
       background: var(--bg);
       border: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: center;
       overflow: hidden;
-      padding: 2px;
+      padding: 6px;
     }
-    .mod-opt-icon.empty {
+    .mod-card-icon.empty {
       border-style: dashed;
       border-color: #2f3948;
-      color: #556173;
-      font-size: 14px;
+      color: #6b778a;
+      font-size: 24px;
+      font-weight: 400;
     }
-    .mod-opt-icon img {
+    .mod-card-icon img {
       max-width: 100%;
       max-height: 100%;
       width: auto;
@@ -866,38 +1010,78 @@
       object-fit: contain;
       display: block;
     }
-    .mod-opt-body {
+    .mod-card-body {
       flex: 1;
       min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 6px;
     }
-    .mod-opt-name {
-      font-size: 12px;
+    .mod-card-name {
+      font-size: 13.5px;
       font-weight: 600;
       color: var(--text);
-      white-space: nowrap;
+      line-height: 1.25;
       overflow: hidden;
-      text-overflow: ellipsis;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
     }
-    .mod-opt-name.muted {
+    .mod-card-name.muted {
       color: var(--muted);
       font-weight: 500;
     }
     .mod-stat-chips {
       display: flex;
       flex-wrap: wrap;
-      gap: 3px;
+      gap: 4px;
     }
     .mod-stat-chip {
-      font-size: 10px;
+      font-size: 10.5px;
       font-weight: 600;
-      line-height: 1.2;
-      padding: 1px 5px;
-      border-radius: 4px;
+      line-height: 1.25;
+      padding: 2px 6px;
+      border-radius: 5px;
       white-space: nowrap;
       border: 1px solid transparent;
+    }
+    @media (max-width: 960px) {
+      .mod-modal-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .mod-modal-search {
+        width: 170px;
+      }
+    }
+    @media (max-width: 640px) {
+      .mod-modal-backdrop {
+        padding: 12px;
+      }
+      .mod-modal {
+        width: calc(100vw - 24px);
+        max-height: calc(100vh - 24px);
+      }
+      .mod-modal-head {
+        flex-wrap: wrap;
+        padding: 12px 14px;
+      }
+      .mod-modal-controls {
+        width: 100%;
+        justify-content: space-between;
+      }
+      .mod-modal-search-wrap {
+        flex: 1;
+      }
+      .mod-modal-search {
+        width: 100%;
+      }
+      .mod-modal-grid {
+        grid-template-columns: 1fr;
+      }
+      .mod-card-icon {
+        width: 52px;
+        height: 52px;
+      }
     }
     .mod-stat-chip.buff {
       color: #56d364;
@@ -1487,6 +1671,27 @@
     </aside>
   </main>
 
+  <div id="modModalBackdrop" class="mod-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modModalTitle">
+    <div class="mod-modal" role="document">
+      <div class="mod-modal-head">
+        <div class="mod-modal-title-wrap">
+          <div id="modModalTitle" class="mod-modal-title"></div>
+          <div id="modModalSub" class="mod-modal-sub"></div>
+        </div>
+        <div class="mod-modal-controls">
+          <div class="mod-modal-search-wrap">
+            <input id="modModalSearch" class="mod-modal-search" type="text" autocomplete="off" spellcheck="false" placeholder="Поиск мода…" />
+            <button id="modModalSearchClear" class="mod-modal-search-clear" type="button" title="Очистить">&times;</button>
+          </div>
+          <button id="modModalClose" class="mod-modal-close" type="button" aria-label="Close" title="Закрыть">&times;</button>
+        </div>
+      </div>
+      <div class="mod-modal-body">
+        <div id="modModalGrid" class="mod-modal-grid"></div>
+      </div>
+    </div>
+  </div>
+
   <div id="toasts" class="toasts"></div>
 
   <script>
@@ -1567,6 +1772,10 @@
         modsClearTitle: "Снять все выбранные моды",
         slotLabel: (idx, lbl) => `Слот ${idx}: ${lbl}`,
         noMod: "— Без мода —",
+        modSearchPlaceholder: "Поиск мода…",
+        modEmptySearch: "Моды по запросу не найдены.",
+        modCloseTitle: "Закрыть (Esc)",
+        modCountSub: (w, n) => `${w} · доступно модов: ${n}`,
         qtyLabel: "Количество",
         qtyLevelLabel: "Уровень (1–75)",
         qtyXpLabel: "Итоговый опыт (XP, макс. 2816000 = ур. 75)",
@@ -1652,6 +1861,10 @@
         modsClearTitle: "Remove all selected mods",
         slotLabel: (idx, lbl) => `Slot ${idx}: ${lbl}`,
         noMod: "— No mod —",
+        modSearchPlaceholder: "Search mod…",
+        modEmptySearch: "No mods match your search.",
+        modCloseTitle: "Close (Esc)",
+        modCountSub: (w, n) => `${w} · ${n} mods available`,
         qtyLabel: "Quantity",
         qtyLevelLabel: "Level (1–75)",
         qtyXpLabel: "Total XP (max 2816000 = lvl 75)",
@@ -1707,6 +1920,7 @@
       modIconByTech: {},
       selectedMods: {},
       openModSlot: null,
+      modSearch: "",
       qty: 1,
       accounts: ["raider", "raider2"],
       selectedAccounts: new Set(["raider"]),
@@ -2193,7 +2407,7 @@
 
     function selectItem(item, highlightGrid) {
       state.selectedItem = item;
-      state.openModSlot = null;
+      closeModModal();
       if (item && item.isWeapon) {
         const avail = ROMAN_TIERS.filter((t) => item.tiers && item.tiers[t]);
         if (!avail.includes(state.selectedTier)) state.selectedTier = avail[0] || "I";
@@ -2322,16 +2536,118 @@
         next[s.index] = ranked[0].tech;
       }
       state.selectedMods = next;
-      state.openModSlot = null;
+      closeModModal();
       renderModPicker();
       updateActionButtons();
     }
 
     function clearMods() {
       state.selectedMods = {};
-      state.openModSlot = null;
+      closeModModal();
       renderModPicker();
       updateActionButtons();
+    }
+
+    function closeModModal() {
+      state.openModSlot = null;
+      state.modSearch = "";
+      const backdrop = el("modModalBackdrop");
+      if (backdrop) backdrop.classList.remove("open");
+      const sInput = el("modModalSearch");
+      if (sInput) sInput.value = "";
+      const sClr = el("modModalSearchClear");
+      if (sClr) sClr.style.display = "none";
+      const grid = el("modsGrid");
+      if (grid) {
+        grid.querySelectorAll(".mod-slot-trigger").forEach((btn) => {
+          btn.classList.remove("open");
+          btn.setAttribute("aria-expanded", "false");
+        });
+      }
+    }
+
+    function renderModModal() {
+      const backdrop = el("modModalBackdrop");
+      const titleEl = el("modModalTitle");
+      const subEl = el("modModalSub");
+      const gridEl = el("modModalGrid");
+      const searchEl = el("modModalSearch");
+      const clearEl = el("modModalSearchClear");
+      const closeEl = el("modModalClose");
+      if (!backdrop || !gridEl) return;
+
+      const slots = currentWeaponSlots();
+      const slot = state.openModSlot !== null ? slots.find((s) => s.index === state.openModSlot) : null;
+      if (!state.selectedItem || !slot) {
+        closeModModal();
+        return;
+      }
+
+      const wName = itemTitle(state.selectedItem);
+      titleEl.textContent = tr("slotLabel")(slot.index, slotLabel(slot));
+      subEl.textContent = tr("modCountSub")(wName, slot.mods.length);
+      searchEl.placeholder = tr("modSearchPlaceholder");
+      clearEl.title = tr("clearTitle");
+      closeEl.title = tr("modCloseTitle");
+      clearEl.style.display = state.modSearch ? "block" : "none";
+
+      const cur = state.selectedMods[slot.index] || "";
+      const q = (state.modSearch || "").trim().toLowerCase();
+      const filteredMods = q
+        ? slot.mods.filter((m) => {
+            const name = modDisplayName(m).toLowerCase();
+            const rawName = (m.name || "").toLowerCase();
+            const note = (m.note || "").toLowerCase();
+            const tech = (m.tech || "").toLowerCase();
+            return name.includes(q) || rawName.includes(q) || note.includes(q) || tech.includes(q);
+          })
+        : slot.mods;
+
+      const noneCard = !q
+        ? `<button type="button" class="mod-card is-none ${!cur ? "active" : ""}" data-slot="${slot.index}" data-tech="">
+            <div class="mod-card-icon empty">&minus;</div>
+            <div class="mod-card-body">
+              <div class="mod-card-name muted">${esc(tr("noMod"))}</div>
+            </div>
+          </button>`
+        : "";
+
+      const modCards = filteredMods.map((m) => {
+        const ic = modIconFor(m.tech);
+        const mname = modDisplayName(m);
+        const active = m.tech === cur;
+        const iconHtml = ic
+          ? `<div class="mod-card-icon"><img src="${iconUrl(ic)}" alt="${esc(mname)}" /></div>`
+          : `<div class="mod-card-icon empty">&bull;</div>`;
+        const chipsHtml = m.note ? `<div class="mod-stat-chips">${renderModChipsHtml(m.note, 0)}</div>` : "";
+        return `<button type="button" class="mod-card ${active ? "active" : ""}" data-slot="${slot.index}" data-tech="${esc(m.tech)}">
+          ${iconHtml}
+          <div class="mod-card-body">
+            <div class="mod-card-name">${esc(mname)}</div>
+            ${chipsHtml}
+          </div>
+        </button>`;
+      }).join("");
+
+      if (!noneCard && !modCards) {
+        gridEl.innerHTML = `<div class="mod-modal-empty">${esc(tr("modEmptySearch"))}</div>`;
+      } else {
+        gridEl.innerHTML = noneCard + modCards;
+      }
+
+      gridEl.querySelectorAll(".mod-card").forEach((card) => {
+        card.onclick = () => {
+          const idx = Number(card.getAttribute("data-slot"));
+          const tech = card.getAttribute("data-tech") || "";
+          if (tech) state.selectedMods[idx] = tech;
+          else delete state.selectedMods[idx];
+          closeModModal();
+          renderModPicker();
+          updateActionButtons();
+        };
+      });
+
+      backdrop.classList.add("open");
     }
 
     function renderModPicker() {
@@ -2339,7 +2655,7 @@
       const grid = el("modsGrid");
       const slots = currentWeaponSlots();
       if (!state.selectedItem || !slots.length) {
-        state.openModSlot = null;
+        closeModModal();
         block.style.display = "none";
         grid.innerHTML = "";
         return;
@@ -2352,7 +2668,7 @@
       }
       state.selectedMods = cleaned;
       if (state.openModSlot !== null && !slots.some((s) => s.index === state.openModSlot)) {
-        state.openModSlot = null;
+        closeModModal();
       }
       block.style.display = "flex";
       const clearTitle = state.lang === "en" ? "Remove mod" : "Снять мод";
@@ -2374,33 +2690,6 @@
           ? `<span class="mod-slot-clear" role="button" tabindex="0" data-clear-slot="${s.index}" title="${esc(clearTitle)}">&times;</span>`
           : "";
 
-        let listHtml = "";
-        if (isOpen) {
-          const noneOpt = `<button type="button" class="mod-opt ${!cur ? "active" : ""}" data-slot="${s.index}" data-tech="">
-            <div class="mod-opt-icon empty">&minus;</div>
-            <div class="mod-opt-body">
-              <div class="mod-opt-name muted">${esc(tr("noMod"))}</div>
-            </div>
-          </button>`;
-          const modOpts = s.mods.map((m) => {
-            const ic = modIconFor(m.tech);
-            const mname = modDisplayName(m);
-            const active = m.tech === cur;
-            const iconHtml = ic
-              ? `<div class="mod-opt-icon"><img src="${iconUrl(ic)}" alt="${esc(mname)}" /></div>`
-              : `<div class="mod-opt-icon empty">•</div>`;
-            const chipsHtml = m.note ? `<div class="mod-stat-chips">${renderModChipsHtml(m.note, 0)}</div>` : "";
-            return `<button type="button" class="mod-opt ${active ? "active" : ""}" data-slot="${s.index}" data-tech="${esc(m.tech)}">
-              ${iconHtml}
-              <div class="mod-opt-body">
-                <div class="mod-opt-name">${esc(mname)}</div>
-                ${chipsHtml}
-              </div>
-            </button>`;
-          }).join("");
-          listHtml = `<div class="mod-picker-list" data-slot-list="${s.index}">${noneOpt}${modOpts}</div>`;
-        }
-
         return `<div class="mod-slot-row" data-slot-row="${s.index}">
           <div class="mod-slot-label"><span>${esc(tr("slotLabel")(s.index, slotLabel(s)))}</span><span>${s.mods.length}</span></div>
           <button type="button" class="mod-slot-trigger ${isOpen ? "open" : ""}" data-toggle-slot="${s.index}" aria-expanded="${isOpen ? "true" : "false"}">
@@ -2414,7 +2703,6 @@
               <span class="mod-slot-chev">${MOD_CHEVRON_SVG}</span>
             </div>
           </button>
-          ${listHtml}
         </div>`;
       }).join("");
 
@@ -2422,8 +2710,15 @@
         btn.onclick = (e) => {
           e.stopPropagation();
           const idx = Number(btn.getAttribute("data-toggle-slot"));
-          state.openModSlot = state.openModSlot === idx ? null : idx;
-          renderModPicker();
+          if (state.openModSlot === idx) {
+            closeModModal();
+          } else {
+            state.openModSlot = idx;
+            state.modSearch = "";
+            const sInput = el("modModalSearch");
+            if (sInput) sInput.value = "";
+            renderModPicker();
+          }
         };
       });
       grid.querySelectorAll(".mod-slot-clear").forEach((clr) => {
@@ -2432,7 +2727,7 @@
           e.preventDefault();
           const idx = Number(clr.getAttribute("data-clear-slot"));
           delete state.selectedMods[idx];
-          if (state.openModSlot === idx) state.openModSlot = null;
+          if (state.openModSlot === idx) closeModModal();
           renderModPicker();
           updateActionButtons();
         };
@@ -2441,18 +2736,10 @@
           if (e.key === "Enter" || e.key === " ") doClear(e);
         };
       });
-      grid.querySelectorAll(".mod-opt").forEach((opt) => {
-        opt.onclick = (e) => {
-          e.stopPropagation();
-          const idx = Number(opt.getAttribute("data-slot"));
-          const tech = opt.getAttribute("data-tech") || "";
-          if (tech) state.selectedMods[idx] = tech;
-          else delete state.selectedMods[idx];
-          state.openModSlot = null;
-          renderModPicker();
-          updateActionButtons();
-        };
-      });
+
+      if (state.openModSlot !== null) {
+        renderModModal();
+      }
     }
 
     function renderDetail() {
@@ -2928,11 +3215,37 @@
       el("connRemoteUrl").onkeydown = (e) => { if (e.key === "Enter") saveConnection(false); };
       el("connRemoteToken").onkeydown = (e) => { if (e.key === "Enter") saveConnection(false); };
 
+      const modBackdrop = el("modModalBackdrop");
+      const modCloseBtn = el("modModalClose");
+      const modSearchInput = el("modModalSearch");
+      const modSearchClear = el("modModalSearchClear");
+      if (modCloseBtn) modCloseBtn.onclick = () => closeModModal();
+      if (modBackdrop) {
+        modBackdrop.onclick = (e) => {
+          if (e.target === modBackdrop) closeModModal();
+        };
+      }
+      if (modSearchInput) {
+        modSearchInput.oninput = () => {
+          state.modSearch = modSearchInput.value;
+          renderModModal();
+        };
+      }
+      if (modSearchClear) {
+        modSearchClear.onclick = () => {
+          state.modSearch = "";
+          if (modSearchInput) {
+            modSearchInput.value = "";
+            modSearchInput.focus();
+          }
+          renderModModal();
+        };
+      }
+
       window.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
           if (state.openModSlot !== null) {
-            state.openModSlot = null;
-            renderModPicker();
+            closeModModal();
             return;
           }
           if (document.activeElement === searchInput && searchInput.value) {
@@ -2947,16 +3260,9 @@
             return;
           }
         }
-        if (e.key === "/" && document.activeElement.tagName !== "INPUT") {
+        if (e.key === "/" && state.openModSlot === null && document.activeElement.tagName !== "INPUT") {
           e.preventDefault();
           searchInput.focus();
-        }
-      });
-
-      document.addEventListener("click", (e) => {
-        if (state.openModSlot !== null && !e.target.closest(".mods-block")) {
-          state.openModSlot = null;
-          renderModPicker();
         }
       });
     }
