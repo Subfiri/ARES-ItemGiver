@@ -12,19 +12,20 @@ This repository contains **source code only**. **No game assets, extracted icons
 
 - **Direct `ARES-Host` Admin API integration** — sends `POST /admin/command` with a Bearer session-control token (supports both local loopback and remote server mode).
 - **Multi-account delivery** — toggle one or more accounts (plus custom account names) to grant items in bulk.
-- **Fast catalog browsing & search** — filter by category (Currencies, Weapons, Mods, Augments, Throwables, Consumables, Ammo, Misc) and search by name, technical ID, or mod stats (`/` shortcut).
-- **Weapon Tiers I–V & Mod Slots** — select Tiers I–IV plus Tier V (Amplified/Ascended variants with perk chips) and pick compatible attachment mods per slot (tiered and Ascended variants automatically inherit Tier I slots when missing).
+- **Fast catalog browsing & search** — filter by category (Currencies, Weapons, Mods, Augments, Throwables, Consumables, Ammo, Misc, Stations) and search by name, technical ID, or mod stats (`/` shortcut).
+- **Stations tab** — browse grouped workshop stations with a level selector.
+- **Weapon Tiers I–V & Centered Modal Mod Picker** — select Tiers I–IV plus Tier V (Amplified/Ascended variants with perk chips), pick compatible attachment mods per slot using the centered modal mod picker (tiered and Ascended variants automatically inherit Tier I slots when missing), and pass selected mods via trailing `--mods <mod1,mod2,...>` support (requires ARES-Server `#116`+).
 - **Currencies, Level/XP & Skill Reset** — Coins, Raider Tokens, Research Points, Cred, official Level 1–75 → total XP mapping (`experience <acc> set <totalXp>`), and free skill resets (`skills <acc> reset`).
 - **Kit Presets & Delivery Log** — queue multiple items into a kit and grant them in one batch, with a live timestamped delivery log and toast notifications.
 - **RU / EN Language Toggle** — instant UI language switch persisted in `localStorage`.
 - **Clean auto-close** — automatically shuts down the local server when the app window closes using an F5-safe heartbeat and grace timer.
-- **Safety exclusions** — Raider Tool (`DA_Item_BasicMeleeWeapon`) is excluded from the catalog and granting; icon serving enforces strict filename whitelisting and path-traversal protection.
+- **Safety exclusions** — Raider Tool (`DA_Item_BasicMeleeWeapon`) and ungrantable iconless items are excluded from the catalog and granting; icon serving enforces strict filename whitelisting and path-traversal protection.
 
 ## Requirements
 
 - **Python 3.10+** (standard library only, no external packages required).
 - A running **ARES-Host** instance with the admin / session-control API enabled (`admin-port > 0`).
-- Your own local ARES-Server gamedata folder (checked automatically at `../gamedata`, `../gamedata-catalog`, or `D:\ARES\gamedata-fresh`).
+- Your own local ARES-Server gamedata folder (checked automatically at `../gamedata`, `../gamedata-catalog`, or `<ARES_DIR>/gamedata-fresh`).
 - Optional extracted PNG icons placed in `./icons_real/`, `./aug_icons_real/`, or `./icons/` (and optional Russian translation JSONs in `./loc/`).
 
 ## Quick Start
@@ -48,7 +49,7 @@ This repository contains **source code only**. **No game assets, extracted icons
 
 ## Local vs. Remote Mode
 
-- **Local mode (default):** Reads `admin-port` and `session-control-token-file` read-only from `ares-host.conf` (checked at `../host/ares-host.conf` or `D:\ARES\out\host\ares-host.conf`), falling back to `session-control-token.txt`.
+- **Local mode (default):** Reads `admin-port` and `session-control-token-file` read-only from `ares-host.conf` (checked at `../host/ares-host.conf` or `<ARES_DIR>/out/host/ares-host.conf`), falling back to `session-control-token.txt`.
 - **Remote mode:** Click the connection button in the top bar, switch to **Remote**, enter your ARES-Host Admin API URL (for example, `http://127.0.0.1:18082`) and operator Bearer token (32+ characters). Settings are saved locally to `item_giver_settings.json` (git-ignored).
 
 ## Downloading Item Icons
