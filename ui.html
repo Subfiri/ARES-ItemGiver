@@ -352,9 +352,10 @@
     }
     .card.selected {
       border-color: var(--accent);
-      background: linear-gradient(180deg, rgba(232, 163, 58, 0.08), var(--surface-2));
-      box-shadow: 0 0 0 1px rgba(232, 163, 58, 0.45), 0 8px 24px rgba(0, 0, 0, 0.35);
+      background: linear-gradient(180deg, rgba(232, 163, 58, 0.09), var(--surface-2));
+      box-shadow: 0 0 0 1px rgba(232, 163, 58, 0.45), 0 8px 24px rgba(0, 0, 0, 0.38);
     }
+    .card.selected .card-title { color: #f6f8fa; }
 
     .card-icon {
       height: 118px;
@@ -448,9 +449,24 @@
 
     .empty-grid {
       text-align: center;
-      padding: 70px 20px;
+      padding: 72px 20px;
       color: var(--muted);
       font-size: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .empty-grid svg {
+      width: 36px;
+      height: 36px;
+      opacity: 0.35;
+    }
+    .empty-grid .icon-btn {
+      margin-top: 2px;
+      padding: 6px 12px;
+      color: var(--text);
+      border-color: var(--border-hi);
     }
 
     /* Right detail panel */
@@ -993,6 +1009,34 @@
     .btn-secondary:disabled { opacity: 0.4; cursor: not-allowed; }
 
     /* Fallback command tucked neatly */
+    .qty-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .qty-head label { margin-bottom: 0; }
+    .stack-hint {
+      font-size: 10.5px;
+      font-family: var(--mono);
+      color: var(--muted);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 1px 6px;
+      white-space: nowrap;
+    }
+    .stack-hint.split {
+      color: var(--accent);
+      border-color: rgba(232, 163, 58, 0.35);
+      background: rgba(232, 163, 58, 0.08);
+    }
+    .stack-hint.warn {
+      color: #ff9492;
+      border-color: rgba(248, 81, 73, 0.45);
+      background: rgba(248, 81, 73, 0.12);
+    }
     .fallback-cmd {
       display: flex;
       align-items: center;
@@ -1001,7 +1045,13 @@
       border-radius: 7px;
       background: var(--bg);
       border: 1px solid var(--border);
+      transition: border-color 0.14s ease, background 0.14s ease;
     }
+    .fallback-cmd.warn {
+      border-color: rgba(248, 81, 73, 0.45);
+      background: rgba(248, 81, 73, 0.07);
+    }
+    .fallback-cmd.warn code { color: #ffb4b1; }
     .fallback-cmd code {
       flex: 1;
       font-family: var(--mono);
@@ -1091,7 +1141,7 @@
       display: flex;
       flex-direction: column;
       gap: 5px;
-      max-height: 175px;
+      max-height: 220px;
       overflow-y: auto;
     }
     .log-entry {
@@ -1270,6 +1320,17 @@
     @media (max-width: 980px) {
       .workspace { grid-template-columns: 1fr 330px; }
     }
+    @media (max-width: 780px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr auto;
+      }
+      .detail-panel {
+        border-left: none;
+        border-top: 1px solid var(--border);
+        max-height: 48vh;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1373,7 +1434,10 @@
         </div>
 
         <div class="field-block" id="qtyBlock">
-          <label id="qtyLabel">Количество</label>
+          <div class="qty-head">
+            <label id="qtyLabel">Количество</label>
+            <span id="stackHint" class="stack-hint" style="display:none;"></span>
+          </div>
           <div class="qty-row">
             <div class="stepper">
               <button id="qtyDec" type="button">−</button>
@@ -2008,7 +2072,20 @@
     function renderGrid() {
       const grid = el("itemGrid");
       if (!state.filtered.length) {
-        grid.innerHTML = `<div class="empty-grid" style="grid-column:1/-1;">${esc(tr("emptyGrid"))}</div>`;
+        const hasSearch = Boolean((state.search || "").trim());
+        const resetBtn = hasSearch
+          ? `<button type="button" class="icon-btn" id="emptyResetSearch">${esc(state.lang === "en" ? "Clear search" : "Сбросить поиск")}</button>`
+          : "";
+        grid.innerHTML = `<div class="empty-grid" style="grid-column:1/-1;">${SILHOUETTE_SVG}<div>${esc(tr("emptyGrid"))}</div>${resetBtn}</div>`;
+        const rb = el("emptyResetSearch");
+        if (rb) {
+          rb.onclick = () => {
+            state.search = "";
+            el("searchInput").value = "";
+            el("searchClear").style.display = "none";
+            applyFilter();
+          };
+        }
         return;
       }
       grid.innerHTML = state.filtered.map((it) => {
@@ -2513,6 +2590,13 @@
       }
 
       const sampleAcc = accs[0] || "raider";
+      const stackHintEl = el("stackHint");
+      const fbWrap = el("fallbackCmdWrap");
+      fbWrap.classList.remove("warn");
+      if (stackHintEl) {
+        stackHintEl.style.display = "none";
+        stackHintEl.className = "stack-hint";
+      }
       if (!it) {
         el("fallbackCmd").textContent = `inventory ${sampleAcc} add — ${qty}`;
       } else if (mode === "experience_level") {
@@ -2527,7 +2611,26 @@
         const effStack = isCurrency ? 2000000000 : Math.max(1, Number(it.maxStack) || 1);
         const chunks = splitIntoStacks(qty, effStack);
         const totalChunks = isCurrency ? 1 : Math.ceil(qty / effStack);
+        if (stackHintEl && !isCurrency) {
+          stackHintEl.style.display = "inline-block";
+          if (totalChunks > MAX_STACK_CALLS) {
+            stackHintEl.classList.add("warn");
+            stackHintEl.textContent = state.lang === "en"
+              ? `max ${MAX_STACK_CALLS} stacks`
+              : `макс. ${MAX_STACK_CALLS} стак.`;
+          } else if (chunks.length > 1) {
+            stackHintEl.classList.add("split");
+            stackHintEl.textContent = state.lang === "en"
+              ? `${chunks.length} stacks · max ${effStack}`
+              : `${chunks.length} стак. · до ${effStack}`;
+          } else {
+            stackHintEl.textContent = state.lang === "en"
+              ? `max stack: ${effStack}`
+              : `макс. стак: ${effStack}`;
+          }
+        }
         if (totalChunks > MAX_STACK_CALLS) {
+          fbWrap.classList.add("warn");
           el("fallbackCmd").textContent = state.lang === "en"
             ? `⚠ Too many stacks (${totalChunks} > ${MAX_STACK_CALLS}, max ${MAX_STACK_CALLS * effStack})`
             : `⚠ Слишком много стаков (${totalChunks} > ${MAX_STACK_CALLS}, макс. ${MAX_STACK_CALLS * effStack})`;
@@ -2826,10 +2929,23 @@
       el("connRemoteToken").onkeydown = (e) => { if (e.key === "Enter") saveConnection(false); };
 
       window.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && state.openModSlot !== null) {
-          state.openModSlot = null;
-          renderModPicker();
-          return;
+        if (e.key === "Escape") {
+          if (state.openModSlot !== null) {
+            state.openModSlot = null;
+            renderModPicker();
+            return;
+          }
+          if (document.activeElement === searchInput && searchInput.value) {
+            searchInput.value = "";
+            state.search = "";
+            searchClear.style.display = "none";
+            applyFilter();
+            return;
+          }
+          if (document.activeElement === searchInput) {
+            searchInput.blur();
+            return;
+          }
         }
         if (e.key === "/" && document.activeElement.tagName !== "INPUT") {
           e.preventDefault();
