@@ -1853,7 +1853,7 @@
 
     async function loadConnection() {
       try {
-        const { data } = await fetchJson("/api/connection");
+        const { data } = await fetchJson(`/api/connection?lang=${encodeURIComponent(state.lang)}`);
         applyStatusData(data);
         renderConnBar(true);
       } catch (_) {}
@@ -1864,6 +1864,7 @@
         mode: state.connectionMode,
         remoteUrl: el("connRemoteUrl").value.trim(),
         clearToken,
+        lang: state.lang,
       };
       const tokVal = el("connRemoteToken").value.trim();
       if (!clearToken && tokVal) body.remoteToken = tokVal;
@@ -1895,7 +1896,7 @@
 
     async function refreshStatus() {
       try {
-        const { data } = await fetchJson("/api/status");
+        const { data } = await fetchJson(`/api/status?lang=${encodeURIComponent(state.lang)}`);
         applyStatusData(data);
       } catch (err) {
         state.hostOnline = false;
@@ -2155,7 +2156,9 @@
         qtyInput.min = "1";
         qtyInput.max = "2000000000";
         renderPresets(DEFAULT_PRESETS);
-        if (safeQty() > 1000) qtyInput.value = "1";
+        const ms = (item && item.maxStack) ? Number(item.maxStack) : 1;
+        if (ms <= 1) qtyInput.value = "1";
+        else if (safeQty() > 1000) qtyInput.value = String(ms);
       }
       if (highlightGrid) {
         document.querySelectorAll(".card.selected").forEach((c) => c.classList.remove("selected"));
@@ -2517,6 +2520,18 @@
         ? tr("giveKitMulti")(accs.length)
         : tr("giveKit");
 
+      const MAX_STACK_CALLS = 50;
+      function splitIntoStacks(q, maxStack) {
+        const qtyVal = Math.max(1, Math.floor(Number(q) || 1));
+        const ms = Math.max(1, Math.floor(Number(maxStack) || 1));
+        if (ms >= qtyVal) return [qtyVal];
+        const full = Math.floor(qtyVal / ms);
+        const rem = qtyVal % ms;
+        const out = Array(Math.min(full, MAX_STACK_CALLS + 1)).fill(ms);
+        if (rem) out.push(rem);
+        return out;
+      }
+
       const sampleAcc = accs[0] || "raider";
       if (!it) {
         el("fallbackCmd").textContent = `inventory ${sampleAcc} add — ${qty}`;
@@ -2528,12 +2543,45 @@
         el("fallbackCmd").textContent = `skills ${sampleAcc} reset`;
       } else {
         const mods = getSelectedModsList();
-        const cmds = [`inventory ${sampleAcc} add ${currentTech()} ${qty}`];
-        for (const m of mods) {
-          cmds.push(`inventory ${sampleAcc} add ${m.tech} ${qty}`);
+        const isCurrency = it.category === "Валюты";
+        const effStack = isCurrency ? 2000000000 : Math.max(1, Number(it.maxStack) || 1);
+        const chunks = splitIntoStacks(qty, effStack);
+        const totalChunks = isCurrency ? 1 : Math.ceil(qty / effStack);
+        if (totalChunks > MAX_STACK_CALLS) {
+          el("fallbackCmd").textContent = state.lang === "en"
+            ? `⚠ Too many stacks (${totalChunks} > ${MAX_STACK_CALLS}, max ${MAX_STACK_CALLS * effStack})`
+            : `⚠ Слишком много стаков (${totalChunks} > ${MAX_STACK_CALLS}, макс. ${MAX_STACK_CALLS * effStack})`;
+        } else if (chunks.length === 1) {
+          const cmds = [`inventory ${sampleAcc} add ${currentTech()} ${chunks[0]}`];
+          for (const m of mods) cmds.push(`inventory ${sampleAcc} add ${m.tech} ${chunks[0]}`);
+          el("fallbackCmd").textContent = cmds.join("; ");
+        } else {
+          const allSame = chunks.every((c) => c === chunks[0]);
+          const modNote = mods.length ? ` ${tr("modShort")(mods.length)}` : "";
+          if (allSame) {
+            el("fallbackCmd").textContent = `inventory ${sampleAcc} add ${currentTech()} ${chunks[0]}${modNote} (×${chunks.length})`;
+          } else {
+            const parts = chunks.map((c) => `${c}`).join(" + ");
+            el("fallbackCmd").textContent = `inventory ${sampleAcc} add ${currentTech()} [${parts}]${modNote}`;
+          }
         }
-        el("fallbackCmd").textContent = cmds.join("; ");
       }
+    }
+
+    function translateLogMessage(msg) {
+      if (state.lang !== "en" || !msg) return String(msg || "");
+      return String(msg)
+        .replace(/ARES-Host офлайн/g, "ARES-Host offline")
+        .replace(/ARES-Host не отвечает на/g, "ARES-Host is not responding on")
+        .replace(/Запустите START_ARES_SERVER\.bat \/ start_server\.bat\./g, "Start START_ARES_SERVER.bat / start_server.bat.")
+        .replace(/Запустите start_server\.bat\./g, "Start start_server.bat.")
+        .replace(/Проверьте Radmin VPN и проброс порта 18082\./g, "Check Radmin VPN and port 18082 forwarding.")
+        .replace(/Токен оператора не найден:/g, "Operator token not found:")
+        .replace(/Укажите токен оператора \(минимум 32 символа\) для удалённого сервера\./g, "Enter an operator token (at least 32 characters) for the remote server.")
+        .replace(/Неверный токен оператора \(HTTP 401\/403\)\./g, "Invalid operator token (HTTP 401/403).")
+        .replace(/Admin API отключен в ares-host\.conf \(admin-port = 0\)\./g, "Admin API is disabled in ares-host.conf (admin-port = 0).")
+        .replace(/Команда не подтверждена сервером/g, "Command not confirmed by server")
+        .replace(/^Выдано$/, "Granted");
     }
 
     async function giveNow() {
@@ -2556,10 +2604,11 @@
             qty: effQty,
             commandMode: mode,
             mods: mods.length ? mods : undefined,
+            lang: state.lang,
           }),
         });
-        const lines = (data.results || []).map((r) => `${r.ok ? "✓" : "✕"} ${r.account}: ${r.message}`);
-        const modSuffix = mods.length ? ` ${tr("modShort")(mods.length)}` : "";
+        const lines = (data.results || []).map((r) => `${r.ok ? "✓" : "✕"} ${r.account}: ${translateLogMessage(r.message)}`);
+        const modSuffix = mods.length ? ` ${state.lang === "en" ? `(+${mods.length} ${mods.length === 1 ? "mod" : "mods"})` : tr("modShort")(mods.length)}` : "";
         const tName = itemTitle(it);
         const actionLabel = mode === "skills_reset"
           ? `${tName}`
@@ -2571,7 +2620,7 @@
         } else if (data.delivered > 0) {
           showToast(tr("givePartialTitle")(data.delivered, data.delivered + data.failed), lines, "warn");
         } else {
-          showToast(tr("giveFailTitle"), lines.length ? lines : [data.error || "Error"], "err");
+          showToast(tr("giveFailTitle"), lines.length ? lines : [translateLogMessage(data.error || "Error")], "err");
         }
         await refreshLog();
         await refreshStatus();
@@ -2591,13 +2640,32 @@
       const mode = it.commandMode || "inventory_add";
       const mods = mode === "inventory_add" ? getSelectedModsList() : [];
       const qty = safeQty();
-      const tName = itemTitle(it);
-      const baseName = tier ? `${tName} ${tier}` : tName;
-      const name = mods.length ? `${baseName} ${tr("modShort")(mods.length)}` : baseName;
-      state.kit.push({ name, tech, tier, qty, commandMode: mode, mods: mods.length ? mods : undefined });
+      const ruBase = (it.name || it.enName || it.tech) + (tier ? ` ${tier}` : "");
+      const enBase = (it.enName || it.name || it.tech) + (tier ? ` ${tier}` : "");
+      const name = state.lang === "en" ? enBase : ruBase;
+      const modSuffix = mods.length ? (state.lang === "en" ? ` (+${mods.length} ${mods.length === 1 ? "mod" : "mods"})` : ` ${tr("modShort")(mods.length)}`) : "";
+      state.kit.push({
+        name: name + modSuffix,
+        ruName: ruBase,
+        enName: enBase,
+        modCount: mods.length,
+        tech,
+        tier,
+        qty,
+        commandMode: mode,
+        mods: mods.length ? mods : undefined,
+      });
       renderKit();
       const qtyTxt = mode === "experience_level" ? `${tr("levelShort")(qty)} (${formatXp(levelToTotalXp(qty))} XP)` : `×${qty}`;
-      showToast(tr("kitAddedTitle"), [`${name} ${qtyTxt}`], "ok");
+      showToast(tr("kitAddedTitle"), [`${name}${modSuffix} ${qtyTxt}`], "ok");
+    }
+
+    function formatKitLabel(k) {
+      const base = state.lang === "en" ? (k.enName || k.name) : (k.ruName || k.name);
+      const mc = Number(k.modCount) || 0;
+      if (!mc) return base;
+      const suffix = state.lang === "en" ? ` (+${mc} ${mc === 1 ? "mod" : "mods"})` : ` (+${mc} мод.)`;
+      return base.replace(/\s*\(\+\d+\s*(?:мод\.|mods?)\)\s*$/i, "") + suffix;
     }
 
     function renderKit() {
@@ -2611,7 +2679,7 @@
       el("kitTitle").textContent = tr("kitTitle")(state.kit.length);
       el("kitList").innerHTML = state.kit.map((k, idx) => `
         <div class="kit-item">
-          <span class="ki-name" title="${esc(k.tech)}">${esc(k.name)}</span>
+          <span class="ki-name" title="${esc(k.tech)}">${esc(formatKitLabel(k))}</span>
           <span class="ki-qty">${k.commandMode === "experience_level" ? tr("levelShort")(k.qty) : `×${k.qty}`}</span>
           <button type="button" data-rm="${idx}" title="${esc(tr("removeTitle"))}">×</button>
         </div>
@@ -2634,9 +2702,9 @@
         const { data } = await fetchJson("/api/give-batch", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ accounts, items: state.kit }),
+          body: JSON.stringify({ accounts, items: state.kit, lang: state.lang }),
         });
-        const summaryLines = (data.results || []).slice(0, 6).map((r) => `${r.ok ? "✓" : "✕"} ${r.account} · ${r.name}: ${r.message}`);
+        const summaryLines = (data.results || []).slice(0, 6).map((r) => `${r.ok ? "✓" : "✕"} ${r.account} · ${r.name}: ${translateLogMessage(r.message)}`);
         if ((data.results || []).length > 6) summaryLines.push(tr("kitMoreOps")((data.results || []).length - 6));
         if (data.all_ok) {
           showToast(tr("kitOkTitle")(data.delivered), summaryLines, "ok");
@@ -2655,6 +2723,18 @@
       }
     }
 
+    function formatLogEntryName(entry) {
+      let base = state.lang === "en" ? (entry.enName || entry.name || "") : (entry.ruName || entry.name || "");
+      const mc = Number(entry.modCount) || 0;
+      if (mc > 0) {
+        const suffix = state.lang === "en" ? ` (+${mc} ${mc === 1 ? "mod" : "mods"})` : ` (+${mc} мод.)`;
+        base = base.replace(/\s*\(\+\d+\s*(?:мод\.|mods?)\)\s*$/i, "") + suffix;
+      } else if (state.lang === "en") {
+        base = base.replace(/\(\+(\d+)\s*мод\.\)/gi, (_, n) => `(+${n} ${Number(n) === 1 ? "mod" : "mods"})`);
+      }
+      return base;
+    }
+
     async function refreshLog() {
       try {
         const { data } = await fetchJson("/api/log");
@@ -2667,10 +2747,10 @@
         box.innerHTML = list.slice(0, 40).map((entry) => `
           <div class="log-entry ${entry.ok ? "ok" : "err"}">
             <div class="le-top">
-              <span>${entry.ok ? "✓" : "✕"} ${esc(entry.account)} · ${esc(entry.name)} ×${entry.qty}</span>
+              <span>${entry.ok ? "✓" : "✕"} ${esc(entry.account)} · ${esc(formatLogEntryName(entry))} ×${entry.qty}</span>
               <span style="color:var(--muted);font-weight:500;">${esc(entry.time)}</span>
             </div>
-            <div class="le-msg">${esc(entry.message)}</div>
+            <div class="le-msg">${esc(translateLogMessage(entry.message))}</div>
           </div>
         `).join("");
       } catch (_) {}

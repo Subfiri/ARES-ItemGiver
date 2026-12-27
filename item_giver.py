@@ -245,6 +245,25 @@ RARITY_ID_TO_NAME: Dict[int, str] = {
     6: "amplified",
 }
 
+MAX_STACK_CALLS = 50
+
+
+def _norm_lang(lang: Optional[str]) -> str:
+    return "en" if str(lang or "").strip().lower().startswith("en") else "ru"
+
+
+def split_into_stacks(qty: int, max_stack: int) -> List[int]:
+    """Split a positive quantity into chunks no larger than max_stack."""
+    q = max(1, int(qty))
+    ms = max(1, int(max_stack))
+    if ms >= q:
+        return [q]
+    full, rem = divmod(q, ms)
+    chunks = [ms] * full
+    if rem:
+        chunks.append(rem)
+    return chunks
+
 
 @dataclass
 class ItemEntry:
@@ -261,6 +280,7 @@ class ItemEntry:
     command_mode: str = "inventory_add"
     default_qty: int = 1
     rarity: str = ""
+    max_stack: int = 1
 
     @property
     def is_weapon(self) -> bool:
@@ -323,6 +343,7 @@ def load_catalog(gd_dir: Path = GAMEDATA_DIR) -> Tuple[List[ItemEntry], Dict[str
 
     by_class: Dict[str, dict] = {u["itemClass"]: u for u in usable if u.get("itemClass")}
     rarity_by_tech: Dict[str, str] = {}
+    max_stack_by_tech: Dict[str, int] = {}
     for u in usable:
         tn = u.get("technicalName") or ""
         if not tn:
@@ -330,6 +351,9 @@ def load_catalog(gd_dir: Path = GAMEDATA_DIR) -> Tuple[List[ItemEntry], Dict[str
         r_name = RARITY_ID_TO_NAME.get(u.get("rarity"), "")
         if r_name:
             rarity_by_tech[tn] = r_name
+        ms_raw = u.get("maxStack")
+        if isinstance(ms_raw, (int, float)) and int(ms_raw) >= 1:
+            max_stack_by_tech[tn] = int(ms_raw)
     items: List[ItemEntry] = []
     seen_tech: set[str] = set()
     redirector_techs: set[str] = {
@@ -343,6 +367,10 @@ def load_catalog(gd_dir: Path = GAMEDATA_DIR) -> Tuple[List[ItemEntry], Dict[str
             entry.rarity = rarity_by_tech.get(entry.tech_name, "")
             if not entry.rarity and (entry.is_amplified or entry.tech_name.endswith("_Ascended")):
                 entry.rarity = "amplified"
+        if entry.category == "Валюты":
+            entry.max_stack = 2000000000
+        elif entry.max_stack <= 1:
+            entry.max_stack = max(1, max_stack_by_tech.get(entry.tech_name, 1))
         seen_tech.add(entry.tech_name)
         items.append(entry)
 
@@ -774,13 +802,16 @@ def normalize_mods_param(raw_mods: Any) -> List[Tuple[Optional[int], str]]:
     return out
 
 
-_MOD_SUFFIX_RE = re.compile(r"\s*\(\+\d+\s*мод\.\)\s*$", re.IGNORECASE)
+_MOD_SUFFIX_RE = re.compile(r"\s*\(\+\d+\s*(?:мод\.|mods?)\)\s*$", re.IGNORECASE)
 
 
-def format_label_with_mods(label: str, mods: Optional[List[Tuple[Optional[int], str]]]) -> str:
+def format_label_with_mods(label: str, mods: Optional[List[Tuple[Optional[int], str]]], lang: str = "ru") -> str:
     clean = _MOD_SUFFIX_RE.sub("", (label or "").strip())
     if mods:
-        return f"{clean} (+{len(mods)} мод.)"
+        n = len(mods)
+        if _norm_lang(lang) == "en":
+            return f"{clean} (+{n} {'mod' if n == 1 else 'mods'})"
+        return f"{clean} (+{n} мод.)"
     return clean
 
 
@@ -809,17 +840,23 @@ def build_grant_commands(
     qty: int,
     command_mode: str = "inventory_add",
     mods: Optional[List[Tuple[Optional[int], str]]] = None,
+    max_stack: int = 1,
+    is_currency: bool = False,
 ) -> List[str]:
-    base_cmd = build_command(account, tech_name, qty, command_mode)
-    if command_mode != "inventory_add" or not mods:
-        return [base_cmd]
+    if command_mode != "inventory_add":
+        return [build_command(account, tech_name, qty, command_mode)]
     q = max(1, int(qty))
     acc = (account or "raider").strip() or "raider"
-    cmds = [base_cmd]
-    for _slot, mod_tech in mods:
-        mt = (mod_tech or "").strip()
-        if mt:
-            cmds.append(f"inventory {acc} add {mt} {q}")
+    eff_stack = 2000000000 if is_currency else max(1, int(max_stack or 1))
+    chunks = split_into_stacks(q, eff_stack)
+    cmds: List[str] = []
+    for chunk in chunks[:MAX_STACK_CALLS]:
+        cmds.append(f"inventory {acc} add {tech_name} {chunk}")
+        if mods:
+            for _slot, mod_tech in mods:
+                mt = (mod_tech or "").strip()
+                if mt:
+                    cmds.append(f"inventory {acc} add {mt} {chunk}")
     return cmds
 
 
@@ -946,7 +983,7 @@ class HostAdminClient:
             if raw_url:
                 norm = normalize_remote_url(raw_url)
                 if not norm:
-                    return False, "Некорректный адрес удалённого сервера (пример: http://127.0.0.1:18082)."
+                    return False, "Некорректный адрес удалённого сервера (пример: http://26.118.65.64:18082)."
                 self.remote_url = norm
         if clear_token:
             self.remote_token = ""
@@ -990,7 +1027,8 @@ class HostAdminClient:
         except OSError:
             return False
 
-    def run_command(self, name: str, arguments: List[str], timeout: float = 4.0) -> Dict[str, Any]:
+    def run_command(self, name: str, arguments: List[str], timeout: float = 4.0, lang: str = "ru") -> Dict[str, Any]:
+        is_en = _norm_lang(lang) == "en"
         self.admin_port, self.token_file = read_host_config(self.conf_path)
         base_url = self._active_base_url()
         host, port = _parse_host_port(base_url, self.admin_port)
@@ -1000,15 +1038,26 @@ class HostAdminClient:
                 "status_code": 0,
                 "lines": [],
                 "error": "admin_disabled",
-                "message": "Admin API отключен в ares-host.conf (admin-port = 0).",
+                "message": (
+                    "Admin API is disabled in ares-host.conf (admin-port = 0)."
+                    if is_en
+                    else "Admin API отключен в ares-host.conf (admin-port = 0)."
+                ),
             }
         token = self._read_token()
         if not token:
-            msg = (
-                "Укажите токен оператора (минимум 32 символа) для удалённого сервера."
-                if self.mode == "remote"
-                else f"Токен оператора не найден: {self.token_file}"
-            )
+            if is_en:
+                msg = (
+                    "Enter an operator token (at least 32 characters) for the remote server."
+                    if self.mode == "remote"
+                    else f"Operator token not found: {self.token_file}"
+                )
+            else:
+                msg = (
+                    "Укажите токен оператора (минимум 32 символа) для удалённого сервера."
+                    if self.mode == "remote"
+                    else f"Токен оператора не найден: {self.token_file}"
+                )
             return {
                 "ok": False,
                 "status_code": 0,
@@ -1018,13 +1067,18 @@ class HostAdminClient:
             }
         tcp_timeout = 1.0 if self.mode == "remote" else 0.25
         if not self._tcp_open(timeout=tcp_timeout):
-            hint = "Проверьте Radmin VPN и проброс порта 18082." if self.mode == "remote" else "Запустите START_ARES_SERVER.bat / start_server.bat."
+            if is_en:
+                hint = "Check Radmin VPN and port 18082 forwarding." if self.mode == "remote" else "Start START_ARES_SERVER.bat / start_server.bat."
+                msg = f"ARES-Host offline ({host}:{port}). {hint}"
+            else:
+                hint = "Проверьте Radmin VPN и проброс порта 18082." if self.mode == "remote" else "Запустите START_ARES_SERVER.bat / start_server.bat."
+                msg = f"ARES-Host офлайн ({host}:{port}). {hint}"
             return {
                 "ok": False,
                 "status_code": 0,
                 "lines": [],
                 "error": "host_offline",
-                "message": f"ARES-Host офлайн ({host}:{port}). {hint}",
+                "message": msg,
             }
 
         url = f"{base_url}/admin/command"
@@ -1050,23 +1104,31 @@ class HostAdminClient:
             except Exception:
                 body = {"lines": [raw_err or str(exc)], "error": f"http_{exc.code}"}
             lines = [str(x) for x in (body.get("lines") or [])]
+            auth_msg = (
+                "Invalid operator token (HTTP 401/403)."
+                if is_en
+                else "Неверный токен оператора (HTTP 401/403)."
+            )
             return {
                 "ok": False,
                 "status_code": exc.code,
                 "lines": lines,
                 "error": body.get("error") or f"http_{exc.code}",
-                "message": lines[0] if lines else (
-                    "Неверный токен оператора (HTTP 401/403)." if exc.code in (401, 403) else f"HTTP {exc.code}"
-                ),
+                "message": lines[0] if lines else (auth_msg if exc.code in (401, 403) else f"HTTP {exc.code}"),
             }
         except (urllib.error.URLError, TimeoutError, OSError):
-            hint = "Проверьте Radmin VPN и проброс порта 18082." if self.mode == "remote" else "Запустите start_server.bat."
+            if is_en:
+                hint = "Check Radmin VPN and port 18082 forwarding." if self.mode == "remote" else "Start start_server.bat."
+                msg = f"ARES-Host is not responding on {host}:{port}. {hint}"
+            else:
+                hint = "Проверьте Radmin VPN и проброс порта 18082." if self.mode == "remote" else "Запустите start_server.bat."
+                msg = f"ARES-Host не отвечает на {host}:{port}. {hint}"
             return {
                 "ok": False,
                 "status_code": 0,
                 "lines": [],
                 "error": "host_offline",
-                "message": f"ARES-Host не отвечает на {host}:{port}. {hint}",
+                "message": msg,
             }
 
         lines = [str(x) for x in (body.get("lines") or [])]
@@ -1101,7 +1163,8 @@ class HostAdminClient:
                     seen.add(name.lower())
         return accounts, ("remote-admin" if self.mode == "remote" else "host-admin"), True
 
-    def check_status(self) -> Dict[str, Any]:
+    def check_status(self, lang: str = "ru") -> Dict[str, Any]:
+        is_en = _norm_lang(lang) == "en"
         self.admin_port, self.token_file = read_host_config(self.conf_path)
         base_url = self._active_base_url()
         host, port = _parse_host_port(base_url, self.admin_port)
@@ -1109,21 +1172,32 @@ class HostAdminClient:
         online = False
         message = ""
         if port <= 0:
-            message = "Admin API отключен (admin-port = 0)"
+            message = "Admin API disabled (admin-port = 0)" if is_en else "Admin API отключен (admin-port = 0)"
         elif not token_ok:
-            message = (
-                "Не задан токен для удалённого сервера"
-                if self.mode == "remote"
-                else f"Токен не найден: {self.token_file.name}"
-            )
+            if is_en:
+                message = (
+                    "Remote server token is not set"
+                    if self.mode == "remote"
+                    else f"Token not found: {self.token_file.name}"
+                )
+            else:
+                message = (
+                    "Не задан токен для удалённого сервера"
+                    if self.mode == "remote"
+                    else f"Токен не найден: {self.token_file.name}"
+                )
         elif not self._tcp_open():
-            message = f"ARES-Host офлайн ({host}:{port})"
+            message = f"ARES-Host offline ({host}:{port})" if is_en else f"ARES-Host офлайн ({host}:{port})"
         else:
-            probe = self.run_command("account", ["list"], timeout=2.0)
+            probe = self.run_command("account", ["list"], timeout=2.0, lang=lang)
             if probe["ok"]:
                 online = True
-                kind = "удалённому" if self.mode == "remote" else "локальному"
-                message = f"Подключено к {kind} ARES-Host ({host}:{port})"
+                if is_en:
+                    kind = "remote" if self.mode == "remote" else "local"
+                    message = f"Connected to {kind} ARES-Host ({host}:{port})"
+                else:
+                    kind = "удалённому" if self.mode == "remote" else "локальному"
+                    message = f"Подключено к {kind} ARES-Host ({host}:{port})"
             else:
                 message = probe["message"]
         return {
@@ -1147,7 +1221,11 @@ class HostAdminClient:
         qty: int,
         command_mode: str = "inventory_add",
         mods: Optional[List[Tuple[Optional[int], str]]] = None,
+        lang: str = "ru",
+        max_stack: int = 1,
+        is_currency: bool = False,
     ) -> Dict[str, Any]:
+        is_en = _norm_lang(lang) == "en"
         acc = (account or "").strip()
         if not _SAFE_ACCOUNT_RE.match(acc):
             return {
@@ -1156,60 +1234,111 @@ class HostAdminClient:
                 "status_code": 400,
                 "lines": [],
                 "command": build_command(acc or "?", tech_name, qty, command_mode, mods=mods),
-                "message": f"Некорректное имя аккаунта: {acc}",
+                "message": f"Invalid account name: {acc}" if is_en else f"Некорректное имя аккаунта: {acc}",
             }
         if command_mode == "experience_level":
             lvl = clamp_level(qty)
             total_xp = level_to_total_xp(lvl)
             cmd = build_command(acc, tech_name, lvl, command_mode)
-            res = self.run_command("experience", [acc, "set", str(total_xp)])
+            res = self.run_command("experience", [acc, "set", str(total_xp)], lang=lang)
             lines = res.get("lines") or []
             first_line = lines[0] if lines else res.get("message", "")
             really_ok = bool(res["ok"]) and any(" now has " in ln for ln in lines)
         elif command_mode == "experience_set":
             q = max(0, min(2000000000, int(qty)))
             cmd = build_command(acc, tech_name, q, command_mode)
-            res = self.run_command("experience", [acc, "set", str(q)])
+            res = self.run_command("experience", [acc, "set", str(q)], lang=lang)
             lines = res.get("lines") or []
             first_line = lines[0] if lines else res.get("message", "")
             really_ok = bool(res["ok"]) and any(" now has " in ln for ln in lines)
         elif command_mode == "skills_reset":
             cmd = build_command(acc, tech_name, 1, command_mode)
-            res = self.run_command("skills", [acc, "reset"])
+            res = self.run_command("skills", [acc, "reset"], lang=lang)
             lines = res.get("lines") or []
             first_line = lines[0] if lines else res.get("message", "")
             really_ok = bool(res["ok"]) and any(ln.startswith("Took back ") for ln in lines)
         else:
             q = max(1, min(2000000000, int(qty)))
-            cmds = build_grant_commands(acc, tech_name, q, "inventory_add", mods=mods)
+            eff_stack = 2000000000 if is_currency else max(1, int(max_stack or 1))
+            chunks = split_into_stacks(q, eff_stack)
+            if len(chunks) > MAX_STACK_CALLS:
+                max_qty = MAX_STACK_CALLS * eff_stack
+                msg = (
+                    f"Too many stacks ({len(chunks)} > {MAX_STACK_CALLS}). Max per grant: {max_qty} (max stack {eff_stack})."
+                    if is_en
+                    else f"Слишком много стаков ({len(chunks)} > {MAX_STACK_CALLS}). Максимум за одну выдачу: {max_qty} (стак {eff_stack})."
+                )
+                return {
+                    "account": acc,
+                    "ok": False,
+                    "status_code": 400,
+                    "lines": [],
+                    "command": "; ".join(build_grant_commands(acc, tech_name, max_qty, "inventory_add", mods=mods, max_stack=eff_stack, is_currency=is_currency)),
+                    "message": msg,
+                }
+            cmds = build_grant_commands(acc, tech_name, q, "inventory_add", mods=mods, max_stack=eff_stack, is_currency=is_currency)
             cmd = "; ".join(cmds)
-            res = self.run_command("inventory", [acc, "add", tech_name, str(q)])
-            lines = list(res.get("lines") or [])
-            first_line = lines[0] if lines else res.get("message", "")
-            really_ok = bool(res["ok"]) and any(ln.startswith("Added ") for ln in lines)
+            lines = []
+            stack_ok = 0
+            first_line = ""
+            really_ok = True
             mod_ok_count = 0
             mod_total = 0
             mod_failures: List[str] = []
-            if really_ok and mods:
-                for _slot, mod_tech in mods:
-                    mt = (mod_tech or "").strip()
-                    if not mt:
-                        continue
-                    mod_total += 1
-                    mres = self.run_command("inventory", [acc, "add", mt, str(q)])
-                    mlines = list(mres.get("lines") or [])
-                    mfirst = mlines[0] if mlines else mres.get("message", "")
-                    m_ok = bool(mres["ok"]) and any(ln.startswith("Added ") for ln in mlines)
-                    lines.extend(mlines)
-                    if m_ok:
-                        mod_ok_count += 1
-                    else:
-                        mod_failures.append(f"{mt}: {mfirst or 'ошибка'}")
-                if mod_failures:
+            for chunk in chunks:
+                res = self.run_command("inventory", [acc, "add", tech_name, str(chunk)], lang=lang)
+                clines = list(res.get("lines") or [])
+                cfirst = clines[0] if clines else res.get("message", "")
+                c_ok = bool(res["ok"]) and any(ln.startswith("Added ") for ln in clines)
+                lines.extend(clines)
+                if not c_ok:
                     really_ok = False
+                    first_line = cfirst
+                    break
+                stack_ok += 1
+                if not first_line:
+                    first_line = cfirst
+                if mods:
+                    for _slot, mod_tech in mods:
+                        mt = (mod_tech or "").strip()
+                        if not mt:
+                            continue
+                        mod_total += 1
+                        mres = self.run_command("inventory", [acc, "add", mt, str(chunk)], lang=lang)
+                        mlines = list(mres.get("lines") or [])
+                        mfirst = mlines[0] if mlines else mres.get("message", "")
+                        m_ok = bool(mres["ok"]) and any(ln.startswith("Added ") for ln in mlines)
+                        lines.extend(mlines)
+                        if m_ok:
+                            mod_ok_count += 1
+                        else:
+                            err_lbl = "error" if is_en else "ошибка"
+                            mod_failures.append(f"{mt}: {mfirst or err_lbl}")
+            if really_ok and len(chunks) > 1:
+                stack_summary = "+".join(str(c) for c in chunks)
+                first_line = (
+                    f"Added {q} ({stack_summary}) in {len(chunks)} stacks"
+                    if is_en
+                    else f"Выдано {q} ({stack_summary}) за {len(chunks)} стак."
+                )
+            elif not really_ok and stack_ok > 0:
+                first_line = (
+                    f"Stacks {stack_ok}/{len(chunks)}: {first_line}"
+                    if is_en
+                    else f"Стаки {stack_ok}/{len(chunks)}: {first_line}"
+                )
+            if mod_failures:
+                really_ok = False
+                if is_en:
+                    first_line = f"{first_line} | mods {mod_ok_count}/{mod_total} (errors: {'; '.join(mod_failures)})"
+                else:
                     first_line = f"{first_line} | моды {mod_ok_count}/{mod_total} (ошибки: {'; '.join(mod_failures)})"
-                elif mod_total > 0:
-                    first_line = f"{first_line} | моды: {mod_ok_count}/{mod_total} выдано"
+            elif mod_total > 0:
+                first_line = (
+                    f"{first_line} | mods: {mod_ok_count}/{mod_total} granted"
+                    if is_en
+                    else f"{first_line} | моды: {mod_ok_count}/{mod_total} выдано"
+                )
             return {
                 "account": acc,
                 "ok": really_ok,
@@ -1217,7 +1346,7 @@ class HostAdminClient:
                 "lines": lines,
                 "command": cmd,
                 "commands": cmds,
-                "message": first_line or ("Выдано" if really_ok else "Команда не подтверждена сервером"),
+                "message": first_line or (("Granted" if really_ok else "Command not confirmed by server") if is_en else ("Выдано" if really_ok else "Команда не подтверждена сервером")),
             }
         return {
             "account": acc,
@@ -1226,7 +1355,7 @@ class HostAdminClient:
             "lines": lines,
             "command": cmd,
             "commands": [cmd],
-            "message": first_line or ("Выдано" if really_ok else "Команда не подтверждена сервером"),
+            "message": first_line or (("Granted" if really_ok else "Command not confirmed by server") if is_en else ("Выдано" if really_ok else "Команда не подтверждена сервером")),
         }
 
 
@@ -1476,6 +1605,7 @@ class AppState:
                 "isWeapon": it.is_weapon,
                 "isAmplified": it.is_amplified,
                 "rarity": it.rarity,
+                "maxStack": it.max_stack,
                 "perks": it.perks,
                 "perkLabels": it.perk_labels,
                 "tierLabel": it.tier_label,
@@ -1605,12 +1735,16 @@ def _make_handler(state: AppState):
                 return
 
             if path == "/api/status":
-                self._send_json(HTTPStatus.OK, state.host.check_status())
+                qs = urllib.parse.parse_qs(parsed.query)
+                req_lang = _norm_lang((qs.get("lang") or ["ru"])[0])
+                self._send_json(HTTPStatus.OK, state.host.check_status(lang=req_lang))
                 return
 
             if path == "/api/connection":
+                qs = urllib.parse.parse_qs(parsed.query)
+                req_lang = _norm_lang((qs.get("lang") or ["ru"])[0])
                 payload = state.host.get_settings()
-                payload.update(state.host.check_status())
+                payload.update(state.host.check_status(lang=req_lang))
                 self._send_json(HTTPStatus.OK, payload)
                 return
 
@@ -1685,6 +1819,7 @@ def _make_handler(state: AppState):
                 if body is None:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Invalid JSON body"})
                     return
+                req_lang = _norm_lang(body.get("lang"))
                 ok, msg = state.host.update_settings(
                     mode=str(body.get("mode") or "local"),
                     remote_url=str(body.get("remoteUrl")) if body.get("remoteUrl") is not None else None,
@@ -1694,7 +1829,7 @@ def _make_handler(state: AppState):
                 if not ok:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": msg, "message": msg})
                     return
-                st = state.host.check_status()
+                st = state.host.check_status(lang=req_lang)
                 accounts, source, online = state.host.list_accounts()
                 payload = state.host.get_settings()
                 payload.update(st)
@@ -1713,9 +1848,11 @@ def _make_handler(state: AppState):
                 if body is None:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Invalid JSON body"})
                     return
+                req_lang = _norm_lang(body.get("lang"))
+                is_en = req_lang == "en"
                 accounts = state.extract_accounts(body)
                 if not accounts:
-                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Выберите хотя бы один аккаунт."})
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Select at least one account." if is_en else "Выберите хотя бы один аккаунт."})
                     return
                 raw_tech = str(body.get("tech") or "").strip()
                 tier = str(body.get("tier") or "").strip().upper() or None
@@ -1732,20 +1869,31 @@ def _make_handler(state: AppState):
                 except (ValueError, TypeError):
                     qty = MAX_PLAYER_LEVEL if command_mode == "experience_level" else 1
                 if not raw_tech:
-                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Не указан tech ID предмета."})
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Item tech ID is missing." if is_en else "Не указан tech ID предмета."})
                     return
                 if raw_tech in BLOCKED_TECH_NAMES:
-                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Этот предмет недоступен для выдачи."})
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "This item is not available for granting." if is_en else "Этот предмет недоступен для выдачи."})
                     return
-                tech, label = state.resolve_target_tech(raw_tech, tier)
+                tech, ru_label = state.resolve_target_tech(raw_tech, tier)
+                en_base = (it_obj.en_name or it_obj.display_name or raw_tech) if it_obj else ru_label
+                en_label = f"{en_base} {tier}" if (tier and it_obj and it_obj.is_weapon) else en_base
+                label = en_label if is_en else ru_label
+                is_curr = bool(it_obj and it_obj.category == "Валюты")
+                max_stack = int(it_obj.max_stack) if it_obj else 1
                 mods = normalize_mods_param(body.get("mods")) if command_mode == "inventory_add" else []
                 mods_spec = format_mods_spec(mods)
                 results = []
                 delivered = 0
                 failed = 0
                 for acc in accounts:
-                    res = state.host.give_item(acc, tech, qty, command_mode=command_mode, mods=mods or None)
+                    res = state.host.give_item(
+                        acc, tech, qty, command_mode=command_mode, mods=mods or None,
+                        lang=req_lang, max_stack=max_stack, is_currency=is_curr,
+                    )
                     res["name"] = label
+                    res["ruName"] = ru_label
+                    res["enName"] = en_label
+                    res["modCount"] = len(mods)
                     res["tech"] = tech
                     res["tier"] = tier
                     res["qty"] = qty
@@ -1755,7 +1903,10 @@ def _make_handler(state: AppState):
                     results.append(res)
                     state.record_log({
                         "account": acc,
-                        "name": format_label_with_mods(label, mods),
+                        "name": format_label_with_mods(label, mods, lang=req_lang),
+                        "ruName": ru_label,
+                        "enName": en_label,
+                        "modCount": len(mods),
                         "tech": tech,
                         "tier": tier,
                         "qty": qty,
@@ -1770,7 +1921,10 @@ def _make_handler(state: AppState):
                         delivered += 1
                     else:
                         failed += 1
-                sample_cmds = build_grant_commands(accounts[0], tech, qty, command_mode, mods=mods or None)
+                sample_cmds = build_grant_commands(
+                    accounts[0], tech, qty, command_mode, mods=mods or None,
+                    max_stack=max_stack, is_currency=is_curr,
+                )
                 self._send_json(HTTPStatus.OK, {
                     "ok": delivered > 0 and failed == 0,
                     "all_ok": failed == 0,
@@ -1787,13 +1941,15 @@ def _make_handler(state: AppState):
                 if body is None:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Invalid JSON body"})
                     return
+                req_lang = _norm_lang(body.get("lang"))
+                is_en = req_lang == "en"
                 accounts = state.extract_accounts(body)
                 if not accounts:
-                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Выберите хотя бы один аккаунт."})
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Select at least one account." if is_en else "Выберите хотя бы один аккаунт."})
                     return
                 raw_items = body.get("items")
                 if not isinstance(raw_items, list) or not raw_items:
-                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Набор пуст."})
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Kit is empty." if is_en else "Набор пуст."})
                     return
                 results = []
                 delivered = 0
@@ -1813,13 +1969,23 @@ def _make_handler(state: AppState):
                             qty = 1
                         if not raw_tech or raw_tech in BLOCKED_TECH_NAMES:
                             continue
-                        tech, label = state.resolve_target_tech(raw_tech, tier)
+                        tech, ru_label = state.resolve_target_tech(raw_tech, tier)
+                        en_base = (it_obj.en_name or it_obj.display_name or raw_tech) if it_obj else ru_label
+                        en_label = f"{en_base} {tier}" if (tier and it_obj and it_obj.is_weapon) else en_base
+                        is_curr = bool(it_obj and it_obj.category == "Валюты")
+                        max_stack = int(it_obj.max_stack) if it_obj else 1
                         mods = normalize_mods_param(entry.get("mods")) if command_mode == "inventory_add" else []
                         mods_spec = format_mods_spec(mods)
-                        res = state.host.give_item(acc, tech, qty, command_mode=command_mode, mods=mods or None)
-                        base_name = str(entry.get("name") or label)
-                        display_label = format_label_with_mods(base_name, mods)
+                        res = state.host.give_item(
+                            acc, tech, qty, command_mode=command_mode, mods=mods or None,
+                            lang=req_lang, max_stack=max_stack, is_currency=is_curr,
+                        )
+                        base_name = (en_label if is_en else ru_label)
+                        display_label = format_label_with_mods(base_name, mods, lang=req_lang)
                         res["name"] = display_label
+                        res["ruName"] = ru_label
+                        res["enName"] = en_label
+                        res["modCount"] = len(mods)
                         res["tech"] = tech
                         res["tier"] = tier
                         res["qty"] = qty
@@ -1828,6 +1994,9 @@ def _make_handler(state: AppState):
                         state.record_log({
                             "account": acc,
                             "name": display_label,
+                            "ruName": ru_label,
+                            "enName": en_label,
+                            "modCount": len(mods),
                             "tech": tech,
                             "tier": tier,
                             "qty": qty,
