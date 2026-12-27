@@ -1,0 +1,26 @@
+# Local runtime settings & secrets
+*_settings.json
+.env
+*token*
+*.key
+oauth-tokens.json
+session-control-token.txt
+test-accounts.txt
+
+# Extracted game assets & icons (never commit)
+icons/
+icons_real/
+aug_icons_real/
+loc/
+gamedata/
+gamedata-fresh/
+*.png
+
+# Logs, backups, and Python cache
+*.log
+*.bak*
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+Thumbs.db

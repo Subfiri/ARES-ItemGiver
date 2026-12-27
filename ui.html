@@ -1,0 +1,2834 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ARES Item Giver</title>
+  <style>
+    :root {
+      --bg: #0e1116;
+      --surface: #161b22;
+      --surface-2: #1f2630;
+      --surface-3: #27303d;
+      --border: #2b3441;
+      --border-hi: #3b4758;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #e8a33a;
+      --accent-hover: #f3b554;
+      --accent-dim: rgba(232, 163, 58, 0.14);
+      --cyan: #38bdf8;
+      --cyan-dim: rgba(56, 189, 248, 0.13);
+      --ok: #3fb950;
+      --ok-dim: rgba(63, 185, 80, 0.15);
+      --err: #f85149;
+      --err-dim: rgba(248, 81, 73, 0.15);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+      --mono: "Cascadia Code", "Consolas", ui-monospace, monospace;
+      --sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    *::-webkit-scrollbar {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.4;
+      overflow: hidden;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      background-image:
+        radial-gradient(900px 420px at 15% -10%, rgba(232, 163, 58, 0.06), transparent 60%),
+        radial-gradient(700px 360px at 90% -10%, rgba(56, 189, 248, 0.05), transparent 60%);
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 18px;
+      background: rgba(22, 27, 34, 0.92);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+    }
+
+    .brand-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #e8a33a, #c77b16);
+      color: #0e1116;
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 14px;
+      box-shadow: 0 0 18px rgba(232, 163, 58, 0.28);
+    }
+
+    .brand span.sub {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      white-space: nowrap;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .status-pill:hover { border-color: var(--border-hi); }
+    .status-pill.online {
+      border-color: rgba(63, 185, 80, 0.45);
+      background: var(--ok-dim);
+      color: #8ee59b;
+    }
+    .status-pill.offline {
+      border-color: rgba(248, 81, 73, 0.4);
+      background: var(--err-dim);
+      color: #ffaba6;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+    .status-pill.online .dot { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .status-pill.offline .dot { background: var(--err); box-shadow: 0 0 8px var(--err); }
+
+    .search-wrap {
+      position: relative;
+      flex: 1;
+      max-width: 400px;
+      margin-left: auto;
+    }
+    .search-wrap svg {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 15px;
+      height: 15px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .search-input {
+      width: 100%;
+      padding: 8px 34px 8px 34px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-dim);
+    }
+    .search-clear {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 15px;
+      display: none;
+      padding: 2px 5px;
+    }
+    .search-clear:hover { color: var(--text); }
+
+    /* Accounts & Categories strip */
+    .filter-strip {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .strip-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .strip-label {
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-right: 4px;
+    }
+
+    .acc-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.14s ease;
+    }
+    .acc-chip:hover { border-color: var(--border-hi); color: var(--text); }
+    .acc-chip.active {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+      color: #ffd38c;
+      box-shadow: 0 0 12px rgba(232, 163, 58, 0.16);
+    }
+    .acc-chip.all-toggle.active {
+      border-color: var(--cyan);
+      background: var(--cyan-dim);
+      color: #93dcff;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.16);
+    }
+    .acc-chip .chk {
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .custom-acc {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-left: 4px;
+    }
+    .custom-acc input {
+      width: 132px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+      outline: none;
+    }
+    .custom-acc input:focus { border-color: var(--accent); }
+    .custom-acc button {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 15px;
+      line-height: 1;
+      transition: all 0.14s;
+    }
+    .custom-acc button:hover {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+      color: var(--accent);
+    }
+
+    .cat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .cat-pill:hover { background: var(--surface-2); color: var(--text); }
+    .cat-pill.active {
+      background: var(--surface-3);
+      border-color: var(--border-hi);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .cat-pill .cnt {
+      font-size: 10.5px;
+      color: var(--muted);
+      background: var(--bg);
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+    .cat-pill.active .cnt { color: var(--accent); }
+
+    .catalog-meta {
+      margin-left: auto;
+      font-size: 11.5px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    /* Main Workspace */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 375px;
+      min-height: 0;
+    }
+
+    /* Grid panel */
+    .grid-scroll {
+      overflow-y: auto;
+      padding: 16px 18px 28px;
+    }
+    .item-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .card:hover {
+      border-color: var(--border-hi);
+      background: var(--surface-2);
+      transform: translateY(-1px);
+    }
+    .card.selected {
+      border-color: var(--accent);
+      background: linear-gradient(180deg, rgba(232, 163, 58, 0.08), var(--surface-2));
+      box-shadow: 0 0 0 1px rgba(232, 163, 58, 0.45), 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .card-icon {
+      height: 118px;
+      border-radius: var(--radius-sm);
+      background:
+        radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.045), transparent 72%),
+        #11161d;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      position: relative;
+      overflow: hidden;
+    }
+    .card-icon img {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+      transition: transform 0.16s ease;
+    }
+    .card:hover .card-icon img { transform: scale(1.04); }
+
+    .no-icon-ph {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      color: #536073;
+      font-size: 11px;
+      font-weight: 500;
+      text-align: center;
+    }
+    .no-icon-ph svg { width: 32px; height: 32px; opacity: 0.7; }
+
+    .tier-badge {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      z-index: 2;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(14, 17, 22, 0.85);
+      border: 1px solid rgba(232, 163, 58, 0.45);
+      color: var(--accent);
+    }
+
+    .card-title {
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .card-cat {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .card-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #5c6675;
+      opacity: 0.55;
+      flex-shrink: 0;
+    }
+    .card-dot.rarity-common { background: #8b95a5; opacity: 0.9; }
+    .card-dot.rarity-uncommon { background: #34c77b; opacity: 0.95; box-shadow: 0 0 5px rgba(52, 199, 123, 0.35); }
+    .card-dot.rarity-rare { background: #3b9eff; opacity: 0.95; box-shadow: 0 0 5px rgba(59, 158, 255, 0.38); }
+    .card-dot.rarity-epic { background: #a855f7; opacity: 0.95; box-shadow: 0 0 6px rgba(168, 85, 247, 0.42); }
+    .card-dot.rarity-legendary { background: #facc15; opacity: 0.98; box-shadow: 0 0 6px rgba(250, 204, 21, 0.42); }
+    .card-dot.rarity-amplified { background: #f97316; opacity: 0.98; box-shadow: 0 0 6px rgba(249, 115, 22, 0.45); }
+
+    .empty-grid {
+      text-align: center;
+      padding: 70px 20px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    /* Right detail panel */
+    .detail-panel {
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow-y: auto;
+    }
+    .detail-inner {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .preview-stage {
+      height: 196px;
+      border-radius: var(--radius);
+      background:
+        radial-gradient(circle at 50% 45%, rgba(232, 163, 58, 0.09), transparent 65%),
+        radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.05), transparent 80%),
+        #0f141b;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 16px 26px;
+      position: relative;
+      overflow: hidden;
+    }
+    #previewBody {
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .preview-stage img {
+      display: block;
+      width: auto;
+      height: auto;
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.65));
+    }
+    .preview-tier-pill {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 2;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(14, 17, 22, 0.88);
+      border: 1px solid rgba(232, 163, 58, 0.45);
+      color: var(--accent);
+      display: none;
+    }
+    .preview-icon-file {
+      position: absolute;
+      bottom: 6px;
+      left: 10px;
+      right: 10px;
+      z-index: 2;
+      font-size: 10px;
+      font-family: var(--mono);
+      color: #6b788b;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: right;
+      pointer-events: none;
+    }
+
+    .detail-head h2 {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.25;
+    }
+    .detail-badges {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+    .badge {
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 500;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge.cyan { color: #87d7ff; border-color: rgba(56, 189, 248, 0.35); background: var(--cyan-dim); }
+    .tech-id {
+      margin-top: 6px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: #9bb0c7;
+      background: var(--bg);
+      padding: 5px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      word-break: break-all;
+    }
+
+    .field-block label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    /* Segmented tiers I-V */
+    .tier-seg {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+    .perk-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 2px;
+    }
+    .perk-chip {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #8ad8ff;
+      white-space: nowrap;
+    }
+    .en-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .tier-badge.tier-v {
+      background: rgba(168, 85, 247, 0.24);
+      border-color: rgba(192, 132, 252, 0.65);
+      color: #e9d5ff;
+    }
+    .tier-btn[data-tier="V"].active {
+      border-color: #c084fc;
+      background: linear-gradient(135deg, #a855f7, #7e22ce);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(168, 85, 247, 0.38);
+    }
+    .tier-btn {
+      padding: 8px 0;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .tier-btn:hover:not(:disabled) { border-color: var(--border-hi); background: var(--surface-3); }
+    .tier-btn.active {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #0e1116;
+      box-shadow: 0 0 14px rgba(232, 163, 58, 0.28);
+    }
+    .tier-btn:disabled {
+      opacity: 0.32;
+      cursor: not-allowed;
+    }
+
+    /* Weapon mod picker */
+    .mods-block {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .mods-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .mods-head label {
+      margin-bottom: 0;
+    }
+    .mods-actions {
+      display: inline-flex;
+      gap: 4px;
+    }
+    .mods-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .mod-slot-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      position: relative;
+    }
+    .mod-slot-label {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .mod-slot-trigger {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12px;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+    }
+    .mod-slot-trigger:hover {
+      border-color: var(--border-2);
+      background: #232b36;
+    }
+    .mod-slot-trigger.open {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-dim);
+      background: #222933;
+    }
+    .mod-slot-thumb {
+      width: 32px;
+      height: 32px;
+      flex-shrink: 0;
+      border-radius: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 2px;
+    }
+    .mod-slot-thumb.empty {
+      border-style: dashed;
+      border-color: #2f3948;
+      color: #556173;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .mod-slot-thumb img {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      display: block;
+    }
+    .mod-slot-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .mod-slot-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mod-slot-name.muted {
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .mod-slot-sub {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+    }
+    .mod-slot-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .mod-slot-clear {
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+    }
+    .mod-slot-clear:hover {
+      background: rgba(248, 81, 73, 0.16);
+      border-color: rgba(248, 81, 73, 0.35);
+      color: #ff9492;
+    }
+    .mod-slot-chev {
+      width: 16px;
+      height: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      transition: transform 0.16s ease, color 0.16s ease;
+    }
+    .mod-slot-trigger.open .mod-slot-chev {
+      transform: rotate(180deg);
+      color: var(--accent);
+    }
+    .mod-picker-list {
+      margin-top: 2px;
+      max-height: 260px;
+      overflow-y: auto;
+      background: #12161d;
+      border: 1px solid var(--border-2);
+      border-radius: 8px;
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
+      z-index: 20;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .mod-picker-list::-webkit-scrollbar {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+    .mod-opt {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 7px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    .mod-opt:hover {
+      background: #1d2430;
+      border-color: #2f3a4a;
+    }
+    .mod-opt.active {
+      background: rgba(232, 163, 58, 0.12);
+      border-color: var(--accent);
+    }
+    .mod-opt-icon {
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+      border-radius: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 2px;
+    }
+    .mod-opt-icon.empty {
+      border-style: dashed;
+      border-color: #2f3948;
+      color: #556173;
+      font-size: 14px;
+    }
+    .mod-opt-icon img {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      display: block;
+    }
+    .mod-opt-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .mod-opt-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mod-opt-name.muted {
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .mod-stat-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+    }
+    .mod-stat-chip {
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1.2;
+      padding: 1px 5px;
+      border-radius: 4px;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .mod-stat-chip.buff {
+      color: #56d364;
+      background: rgba(63, 185, 80, 0.12);
+      border-color: rgba(63, 185, 80, 0.25);
+    }
+    .mod-stat-chip.tradeoff {
+      color: #e3a252;
+      background: rgba(232, 163, 58, 0.1);
+      border-color: rgba(232, 163, 58, 0.24);
+    }
+    .mod-stat-chip.neutral {
+      color: var(--muted);
+      background: rgba(139, 148, 158, 0.1);
+      border-color: rgba(139, 148, 158, 0.2);
+    }
+
+    /* Qty stepper & presets */
+    .qty-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .stepper {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--surface-2);
+    }
+    .stepper button {
+      width: 32px;
+      height: 34px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 16px;
+      cursor: pointer;
+    }
+    .stepper button:hover { background: var(--surface-3); }
+    .stepper input {
+      width: 58px;
+      border: none;
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      text-align: center;
+      font-size: 13.5px;
+      font-weight: 600;
+      outline: none;
+    }
+    .preset-group {
+      display: flex;
+      gap: 4px;
+      flex: 1;
+    }
+    .preset-btn {
+      flex: 1;
+      height: 34px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .preset-btn:hover { border-color: var(--border-hi); color: var(--text); }
+
+    /* Actions */
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+    .btn-primary {
+      height: 44px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #e8a33a, #d18518);
+      color: #0e1116;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(232, 163, 58, 0.24);
+      transition: filter 0.14s, transform 0.08s;
+    }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+    .btn-primary:active:not(:disabled) { transform: scale(0.985); }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+    .btn-secondary {
+      height: 44px;
+      padding: 0 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border-hi);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s;
+    }
+    .btn-secondary:hover:not(:disabled) { border-color: var(--cyan); color: #93dcff; background: var(--cyan-dim); }
+    .btn-secondary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Fallback command tucked neatly */
+    .fallback-cmd {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 7px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+    .fallback-cmd code {
+      flex: 1;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .icon-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .icon-btn:hover { color: var(--text); border-color: var(--border-hi); }
+
+    /* Kit drawer */
+    .section-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+    }
+    .kit-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+    .kit-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 7px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 12px;
+    }
+    .kit-item .ki-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .kit-item .ki-qty { font-family: var(--mono); color: var(--accent); font-weight: 700; }
+    .kit-item button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+    }
+    .kit-item button:hover { color: var(--err); }
+
+    .btn-kit {
+      width: 100%;
+      height: 36px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 8px;
+      background: var(--cyan-dim);
+      color: #8ad8ff;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-kit:hover:not(:disabled) { background: rgba(56, 189, 248, 0.22); }
+    .btn-kit:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Delivery log */
+    .log-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 175px;
+      overflow-y: auto;
+    }
+    .log-entry {
+      font-size: 11.5px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: var(--surface);
+      border-left: 3px solid var(--border);
+    }
+    .log-entry.ok { border-left-color: var(--ok); }
+    .log-entry.err { border-left-color: var(--err); }
+    .log-entry .le-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      font-weight: 600;
+    }
+    .log-entry .le-msg { color: var(--muted); margin-top: 2px; word-break: break-word; }
+
+    /* Toasts */
+    .toasts {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 999;
+      max-width: 390px;
+      pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto;
+      padding: 11px 14px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-hi);
+      box-shadow: var(--shadow);
+      font-size: 12.5px;
+      animation: slideIn 0.18s ease;
+    }
+    .toast.ok { border-color: rgba(63, 185, 80, 0.55); }
+    .toast.err { border-color: rgba(248, 81, 73, 0.55); }
+    .toast.warn { border-color: rgba(232, 163, 58, 0.55); }
+    .toast-title { font-weight: 700; margin-bottom: 3px; }
+    .toast-line { color: var(--muted); font-size: 11.5px; }
+
+    @keyframes slideIn {
+      from { transform: translateY(10px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    /* Scrollbars (hidden cleanly to match ARC Spawner) */
+    .grid-scroll, .detail-panel, .kit-list, .log-list {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .grid-scroll::-webkit-scrollbar,
+    .detail-panel::-webkit-scrollbar,
+    .kit-list::-webkit-scrollbar,
+    .log-list::-webkit-scrollbar {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+
+    /* Connection bar */
+    .conn-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s, background 0.15s, color 0.15s;
+    }
+    .conn-btn:hover { border-color: var(--border-hi); color: var(--text); }
+    .conn-btn.active { border-color: var(--cyan); background: var(--cyan-dim); color: #93dcff; }
+
+    /* Language toggle (matched to ARC Spawner) */
+    .lang-seg {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface-2);
+      padding: 2px;
+      flex-shrink: 0;
+    }
+    .lang-seg button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+      letter-spacing: 0.4px;
+      transition: all 0.14s ease;
+    }
+    .lang-seg button:hover { color: var(--text); }
+    .lang-seg button.active {
+      background: var(--accent);
+      color: #0e1116;
+    }
+
+    .conn-bar {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 9px 18px;
+      background: #121720;
+      border-bottom: 1px solid var(--border-hi);
+      flex-shrink: 0;
+    }
+    .conn-bar.open { display: flex; }
+    .conn-seg {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--bg);
+    }
+    .conn-seg button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .conn-seg button.active {
+      background: var(--cyan-dim);
+      color: #93dcff;
+    }
+    .conn-input {
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+      font-family: var(--mono);
+      outline: none;
+    }
+    .conn-input:focus { border-color: var(--cyan); }
+    .conn-input.url { width: 220px; }
+    .conn-input.tok { width: 210px; }
+    .conn-save {
+      padding: 5px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      background: var(--cyan-dim);
+      color: #93dcff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .conn-save:hover { background: rgba(56, 189, 248, 0.22); }
+    .conn-hint {
+      font-size: 11px;
+      color: var(--muted);
+      margin-left: auto;
+    }
+
+    @media (max-width: 980px) {
+      .workspace { grid-template-columns: 1fr 330px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">A</div>
+      <div>ARES <span class="sub">Item Giver</span></div>
+    </div>
+
+    <div id="statusPill" class="status-pill offline" title="Нажмите, чтобы проверить подключение к ARES-Host">
+      <span class="dot"></span>
+      <span id="statusText">Проверка ARES-Host…</span>
+    </div>
+
+    <button id="connToggleBtn" class="conn-btn" type="button" title="Локальный / удалённый сервер ARES-Host">⚙ Сервер</button>
+
+    <div class="lang-seg" role="group" aria-label="Language">
+      <button id="langRuBtn" type="button" class="active" title="Русский">RU</button>
+      <button id="langEnBtn" type="button" title="English">EN</button>
+    </div>
+
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="7"></circle>
+        <path d="M20 20l-3.5-3.5"></path>
+      </svg>
+      <input id="searchInput" class="search-input" type="text" placeholder="Поиск по названию, tech ID, статам…  (/)" autocomplete="off" />
+      <button id="searchClear" class="search-clear" title="Очистить">×</button>
+    </div>
+  </header>
+
+  <section id="connBar" class="conn-bar">
+    <div class="conn-seg">
+      <button id="connModeLocal" type="button" class="active">Локальный</button>
+      <button id="connModeRemote" type="button">Удалённый</button>
+    </div>
+    <input id="connRemoteUrl" class="conn-input url" type="text" placeholder="http://26.118.65.64:18082" autocomplete="off" />
+    <input id="connRemoteToken" class="conn-input tok" type="password" placeholder="Токен оператора (32+ симв.)" autocomplete="off" />
+    <button id="connSaveBtn" class="conn-save" type="button">Сохранить и проверить</button>
+    <button id="connClearTokBtn" class="icon-btn" type="button" title="Удалить сохранённый токен">Сброс токена</button>
+    <span id="connHint" class="conn-hint">Локальный режим (127.0.0.1:18082)</span>
+  </section>
+
+  <section class="filter-strip">
+    <div class="strip-row">
+      <span id="accountsLabel" class="strip-label">Аккаунты:</span>
+      <div id="accountsBar" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"></div>
+      <div class="custom-acc">
+        <input id="customAccInput" type="text" placeholder="Свой аккаунт…" maxlength="32" />
+        <button id="customAccAdd" title="Добавить аккаунт">+</button>
+      </div>
+      <span id="selectedAccHint" class="catalog-meta"></span>
+    </div>
+
+    <div class="strip-row">
+      <div id="categoryBar" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;"></div>
+      <span id="catalogMeta" class="catalog-meta">Загрузка каталога…</span>
+    </div>
+  </section>
+
+  <main class="workspace">
+    <div class="grid-scroll">
+      <div id="itemGrid" class="item-grid"></div>
+    </div>
+
+    <aside class="detail-panel">
+      <div class="detail-inner">
+        <div class="preview-stage" id="previewStage">
+          <div id="previewTierPill" class="preview-tier-pill"></div>
+          <div id="previewBody"></div>
+          <div id="previewIconFile" class="preview-icon-file"></div>
+        </div>
+
+        <div class="detail-head">
+          <h2 id="detailName">Выберите предмет</h2>
+          <div class="en-sub" id="detailEnName" style="display:none;"></div>
+          <div class="detail-badges" id="detailBadges"></div>
+          <div class="perk-chips" id="detailPerks" style="margin-top:6px;"></div>
+          <div class="tech-id" id="detailTech">—</div>
+        </div>
+
+        <div class="field-block" id="tierBlock">
+          <label id="tierBlockLabel">Тир оружия (V = Amplified)</label>
+          <div class="tier-seg" id="tierSeg">
+            <button class="tier-btn" data-tier="I">I</button>
+            <button class="tier-btn" data-tier="II">II</button>
+            <button class="tier-btn" data-tier="III">III</button>
+            <button class="tier-btn" data-tier="IV">IV</button>
+            <button id="tierVBtn" class="tier-btn" data-tier="V" title="Усиленный вариант (Amplified)">V</button>
+          </div>
+        </div>
+
+        <div class="field-block mods-block" id="modsBlock" style="display:none;">
+          <div class="mods-head">
+            <label id="modsBlockLabel">Обвесы / моды</label>
+            <div class="mods-actions">
+              <button id="modsBestBtn" class="icon-btn" type="button" title="Выбрать лучшие доступные моды в каждый слот">Лучшие</button>
+              <button id="modsClearBtn" class="icon-btn" type="button" title="Снять все выбранные моды">Очистить</button>
+            </div>
+          </div>
+          <div id="modsGrid" class="mods-grid"></div>
+        </div>
+
+        <div class="field-block" id="qtyBlock">
+          <label id="qtyLabel">Количество</label>
+          <div class="qty-row">
+            <div class="stepper">
+              <button id="qtyDec" type="button">−</button>
+              <input id="qtyInput" type="number" min="0" max="2000000000" value="1" />
+              <button id="qtyInc" type="button">+</button>
+            </div>
+            <div class="preset-group" id="presetGroup">
+              <button class="preset-btn" data-qty="1">1</button>
+              <button class="preset-btn" data-qty="5">5</button>
+              <button class="preset-btn" data-qty="10">10</button>
+              <button class="preset-btn" data-qty="50">50</button>
+              <button class="preset-btn" data-qty="100">100</button>
+            </div>
+          </div>
+          <div id="xpHint" class="en-sub" style="display:none;margin-top:6px;color:var(--cyan);"></div>
+        </div>
+
+        <div class="actions">
+          <button id="giveBtn" class="btn-primary" disabled>Выдать сейчас</button>
+          <button id="addKitBtn" class="btn-secondary" disabled>+ В набор</button>
+        </div>
+
+        <div class="fallback-cmd" id="fallbackCmdWrap" title="Резервная консольная команда для ручной вставки">
+          <code id="fallbackCmd">inventory raider add — 1</code>
+          <button id="copyCmdBtn" class="icon-btn" type="button">Копировать</button>
+        </div>
+
+        <div class="section-card" id="kitCard" style="display:none;">
+          <div class="section-head">
+            <span id="kitTitle">Набор (0)</span>
+            <button id="kitClearBtn" class="icon-btn" type="button">Очистить</button>
+          </div>
+          <div class="kit-list" id="kitList"></div>
+          <button id="giveKitBtn" class="btn-kit" type="button">Выдать весь набор</button>
+        </div>
+
+        <div class="section-card">
+          <div class="section-head">
+            <span id="logHeaderLabel">Журнал выдачи</span>
+            <button id="refreshStatusBtn" class="icon-btn" type="button">↻ Статус</button>
+          </div>
+          <div class="log-list" id="logList">
+            <div style="color:var(--muted);font-size:11.5px;">Пока нет операций.</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <div id="toasts" class="toasts"></div>
+
+  <script>
+    const ROMAN_TIERS = ["I", "II", "III", "IV", "V"];
+    const LANG_STORAGE_KEY = "ares_item_giver_lang";
+    const SILHOUETTE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"></path>
+      <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"></path>
+    </svg>`;
+
+    const CAT_EN = {
+      "Все": "All",
+      "Валюты": "Currencies",
+      "Оружие": "Weapons",
+      "Моды": "Mods",
+      "Аугменты": "Augments",
+      "Гранаты / метаемое": "Throwables",
+      "Расходники": "Consumables",
+      "Патроны": "Ammo",
+      "Прочее": "Other",
+    };
+
+    const CAT_SHORT_RU = {
+      "Гранаты / метаемое": "Гранаты",
+    };
+
+    const I18N = {
+      ru: {
+        statusChecking: "Проверка ARES-Host…",
+        statusTitle: "Нажмите, чтобы проверить подключение к ARES-Host",
+        statusOnline: (tag, target) => `ARES-Host онлайн${tag} · ${target}`,
+        statusOffline: (tag, target) => `ARES-Host офлайн${tag} · ${target}`,
+        statusRemoteTag: " [Удал.]",
+        statusUiOffline: "Нет связи с сервером UI",
+        serverBtn: "⚙ Сервер",
+        serverBtnRemote: "⚙ Удалённый",
+        serverBtnTitle: "Локальный / удалённый сервер ARES-Host",
+        searchPlaceholder: "Поиск по названию, tech ID, статам…  (/)",
+        clearTitle: "Очистить",
+        modeLocal: "Локальный",
+        modeRemote: "Удалённый",
+        tokPlaceholderSaved: "Токен сохранён (пусто = оставить)",
+        tokPlaceholderNew: "Токен оператора (32+ симв.)",
+        saveAndCheck: "Сохранить и проверить",
+        resetTok: "Сброс токена",
+        resetTokTitle: "Удалить сохранённый токен",
+        hintRemoteSaved: "Удалённый режим · токен задан",
+        hintRemoteNeed: "Удалённый режим · введите токен",
+        hintLocal: "Локальный режим (127.0.0.1 + локальный токен)",
+        connErrTitle: "Ошибка подключения",
+        connOkTitle: "Подключено к ARES-Host",
+        connSavedOfflineTitle: "Настройки сохранены (сервер офлайн)",
+        reqErrTitle: "Ошибка запроса",
+        accountsLabel: "Аккаунты:",
+        allAccounts: "Все",
+        customAccPlaceholder: "Свой аккаунт…",
+        customAccAddTitle: "Добавить аккаунт",
+        invalidAccTitle: "Некорректное имя",
+        invalidAccMsg: "Допустимы буквы, цифры, '_', '-', '.' (до 32 симв.).",
+        selectedAcc: (n) => n > 0 ? `Выбрано: ${n}` : "Не выбран аккаунт",
+        loadingCatalog: "Загрузка каталога…",
+        shownMeta: (f, t) => `Показано: ${f} / ${t}`,
+        loadError: "Ошибка загрузки: ",
+        emptyGrid: "Ничего не найдено по фильтру.",
+        hasIconTitle: "Есть PNG-иконка",
+        selectItem: "Выберите предмет",
+        noSelection: "Нет выбора",
+        noIcon: "Нет иконки",
+        iconMissing: "Иконка отсутствует",
+        tierWord: (t) => `ТИР ${t}`,
+        tiersBadge: (l) => `Тиры ${l}`,
+        tierBlockLabel: "Тир оружия (V = Amplified)",
+        tierVTitle: "Усиленный вариант (Amplified)",
+        modsLabel: "Обвесы / моды",
+        modsBest: "Лучшие",
+        modsBestTitle: "Выбрать лучшие доступные моды в каждый слот",
+        modsClear: "Очистить",
+        modsClearTitle: "Снять все выбранные моды",
+        slotLabel: (idx, lbl) => `Слот ${idx}: ${lbl}`,
+        noMod: "— Без мода —",
+        qtyLabel: "Количество",
+        qtyLevelLabel: "Уровень (1–75)",
+        qtyXpLabel: "Итоговый опыт (XP, макс. 2816000 = ур. 75)",
+        qtyNoneLabel: "Количество не требуется",
+        xpHint: (lvl, xp) => `Уровень ${lvl} = ${xp} XP`,
+        giveNow: "Выдать сейчас",
+        giveMulti: (n) => `Выдать (${n} акк.)`,
+        resetSkills: "Сбросить навыки",
+        resetSkillsMulti: (n) => `Сбросить навыки (${n} акк.)`,
+        addKit: "+ В набор",
+        fallbackTitle: "Резервная консольная команда для ручной вставки",
+        copyBtn: "Копировать",
+        copiedTitle: "Скопировано",
+        copyFailTitle: "Не удалось скопировать",
+        kitTitle: (n) => `Набор (${n})`,
+        giveKit: "Выдать весь набор",
+        giveKitMulti: (n) => `Выдать весь набор (${n} акк.)`,
+        removeTitle: "Убрать",
+        kitAddedTitle: "Добавлено в набор",
+        kitOkTitle: (n) => `Набор выдан (${n} операц.)`,
+        kitPartialTitle: (d, t) => `Частично (${d}/${t})`,
+        kitFailTitle: "Не удалось выдать набор",
+        kitMoreOps: (n) => `… ещё ${n} операц.`,
+        giveOkTitle: (lbl) => `Выполнено: ${lbl}`,
+        givePartialTitle: (d, t) => `Частично (${d}/${t})`,
+        giveFailTitle: "Не удалось выдать",
+        levelShort: (n) => `ур. ${n}`,
+        modShort: (n) => `(+${n} мод.)`,
+        logHeader: "Журнал выдачи",
+        refreshStatus: "↻ Статус",
+        emptyLog: "Пока нет операций.",
+      },
+      en: {
+        statusChecking: "Checking ARES-Host…",
+        statusTitle: "Click to check ARES-Host connection",
+        statusOnline: (tag, target) => `ARES-Host online${tag} · ${target}`,
+        statusOffline: (tag, target) => `ARES-Host offline${tag} · ${target}`,
+        statusRemoteTag: " [Remote]",
+        statusUiOffline: "UI server unreachable",
+        serverBtn: "⚙ Server",
+        serverBtnRemote: "⚙ Remote",
+        serverBtnTitle: "Local / remote ARES-Host server",
+        searchPlaceholder: "Search by name, tech ID, stats…  (/)",
+        clearTitle: "Clear",
+        modeLocal: "Local",
+        modeRemote: "Remote",
+        tokPlaceholderSaved: "Token saved (leave blank to keep)",
+        tokPlaceholderNew: "Operator token (32+ chars)",
+        saveAndCheck: "Save & Check",
+        resetTok: "Reset token",
+        resetTokTitle: "Delete saved token",
+        hintRemoteSaved: "Remote mode · token saved",
+        hintRemoteNeed: "Remote mode · enter token",
+        hintLocal: "Local mode (127.0.0.1 + local token)",
+        connErrTitle: "Connection error",
+        connOkTitle: "Connected to ARES-Host",
+        connSavedOfflineTitle: "Settings saved (server offline)",
+        reqErrTitle: "Request failed",
+        accountsLabel: "Accounts:",
+        allAccounts: "All",
+        customAccPlaceholder: "Custom account…",
+        customAccAddTitle: "Add account",
+        invalidAccTitle: "Invalid name",
+        invalidAccMsg: "Allowed: letters, digits, '_', '-', '.' (up to 32 chars).",
+        selectedAcc: (n) => n > 0 ? `Selected: ${n}` : "No account selected",
+        loadingCatalog: "Loading catalog…",
+        shownMeta: (f, t) => `Shown: ${f} / ${t}`,
+        loadError: "Load error: ",
+        emptyGrid: "No items match the current filter.",
+        hasIconTitle: "PNG icon available",
+        selectItem: "Select an item",
+        noSelection: "No selection",
+        noIcon: "No icon",
+        iconMissing: "Icon missing",
+        tierWord: (t) => `TIER ${t}`,
+        tiersBadge: (l) => `Tiers ${l}`,
+        tierBlockLabel: "Weapon Tier (V = Amplified)",
+        tierVTitle: "Amplified variant (Tier V)",
+        modsLabel: "Attachments / Mods",
+        modsBest: "Best",
+        modsBestTitle: "Auto-pick best available mod for each slot",
+        modsClear: "Clear",
+        modsClearTitle: "Remove all selected mods",
+        slotLabel: (idx, lbl) => `Slot ${idx}: ${lbl}`,
+        noMod: "— No mod —",
+        qtyLabel: "Quantity",
+        qtyLevelLabel: "Level (1–75)",
+        qtyXpLabel: "Total XP (max 2816000 = lvl 75)",
+        qtyNoneLabel: "No quantity required",
+        xpHint: (lvl, xp) => `Level ${lvl} = ${xp} XP`,
+        giveNow: "Grant now",
+        giveMulti: (n) => `Grant (${n} acc.)`,
+        resetSkills: "Reset skills",
+        resetSkillsMulti: (n) => `Reset skills (${n} acc.)`,
+        addKit: "+ To kit",
+        fallbackTitle: "Fallback console command for manual paste",
+        copyBtn: "Copy",
+        copiedTitle: "Copied",
+        copyFailTitle: "Copy failed",
+        kitTitle: (n) => `Kit (${n})`,
+        giveKit: "Grant full kit",
+        giveKitMulti: (n) => `Grant full kit (${n} acc.)`,
+        removeTitle: "Remove",
+        kitAddedTitle: "Added to kit",
+        kitOkTitle: (n) => `Kit granted (${n} ops)`,
+        kitPartialTitle: (d, t) => `Partial (${d}/${t})`,
+        kitFailTitle: "Failed to grant kit",
+        kitMoreOps: (n) => `… ${n} more ops`,
+        giveOkTitle: (lbl) => `Done: ${lbl}`,
+        givePartialTitle: (d, t) => `Partial (${d}/${t})`,
+        giveFailTitle: "Failed to grant",
+        levelShort: (n) => `lvl ${n}`,
+        modShort: (n) => `(+${n} mod)`,
+        logHeader: "Delivery log",
+        refreshStatus: "↻ Status",
+        emptyLog: "No operations yet.",
+      },
+    };
+
+    const state = {
+      lang: (function () {
+        try {
+          const saved = localStorage.getItem(LANG_STORAGE_KEY);
+          return saved === "en" ? "en" : "ru";
+        } catch (_) {
+          return "ru";
+        }
+      })(),
+      items: [],
+      categories: [],
+      counts: {},
+      filtered: [],
+      activeCategory: "Все",
+      search: "",
+      selectedItem: null,
+      selectedTier: "I",
+      weaponModSlots: {},
+      modIconByTech: {},
+      selectedMods: {},
+      openModSlot: null,
+      qty: 1,
+      accounts: ["raider", "raider2"],
+      selectedAccounts: new Set(["raider"]),
+      kit: [],
+      levelTotalXp: [],
+      maxLevel: 75,
+      hostOnline: false,
+      hostStatusMsg: "",
+      connectionMode: "local",
+      remoteUrl: "http://26.118.65.64:18082",
+      hasRemoteToken: false,
+      lastStatusData: null,
+      busy: false,
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    function tr(key) {
+      return (I18N[state.lang] && I18N[state.lang][key] !== undefined) ? I18N[state.lang][key] : I18N.ru[key];
+    }
+
+    function catLabel(cat, short = false) {
+      if (state.lang === "en") return CAT_EN[cat] || cat;
+      if (short && CAT_SHORT_RU[cat]) return CAT_SHORT_RU[cat];
+      return cat;
+    }
+
+    function itemTitle(it) {
+      if (!it) return "";
+      if (state.lang === "en") return it.enName || it.name || it.tech;
+      return it.name || it.enName || it.tech;
+    }
+
+    function itemSubtitle(it) {
+      if (!it) return "";
+      if (state.lang === "en") return "";
+      return (it.enName && it.enName !== it.name) ? it.enName : "";
+    }
+
+    function humanizeToken(tok) {
+      return String(tok || "")
+        .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+        .replace(/_/g, " ")
+        .trim();
+    }
+
+    function itemPerkLabels(it) {
+      if (!it) return [];
+      if (state.lang === "en") {
+        if (it.perks && it.perks.length) return it.perks.map(humanizeToken);
+        return it.perkLabels || [];
+      }
+      return it.perkLabels || [];
+    }
+
+    function slotLabel(slot) {
+      if (state.lang === "en") return slot.enLabel || slot.label;
+      return slot.label;
+    }
+
+    function modDisplayName(m) {
+      if (state.lang === "en") return m.enName || m.name;
+      return m.name;
+    }
+
+    function applyStaticTranslations() {
+      document.documentElement.lang = state.lang;
+      el("langRuBtn").classList.toggle("active", state.lang === "ru");
+      el("langEnBtn").classList.toggle("active", state.lang === "en");
+      el("connToggleBtn").title = tr("serverBtnTitle");
+      el("searchInput").placeholder = tr("searchPlaceholder");
+      el("searchClear").title = tr("clearTitle");
+      el("connModeLocal").textContent = tr("modeLocal");
+      el("connModeRemote").textContent = tr("modeRemote");
+      el("connSaveBtn").textContent = tr("saveAndCheck");
+      el("connClearTokBtn").textContent = tr("resetTok");
+      el("connClearTokBtn").title = tr("resetTokTitle");
+      el("accountsLabel").textContent = tr("accountsLabel");
+      el("customAccInput").placeholder = tr("customAccPlaceholder");
+      el("customAccAdd").title = tr("customAccAddTitle");
+      el("tierBlockLabel").textContent = tr("tierBlockLabel");
+      el("tierVBtn").title = tr("tierVTitle");
+      el("modsBlockLabel").textContent = tr("modsLabel");
+      el("modsBestBtn").textContent = tr("modsBest");
+      el("modsBestBtn").title = tr("modsBestTitle");
+      el("modsClearBtn").textContent = tr("modsClear");
+      el("modsClearBtn").title = tr("modsClearTitle");
+      el("addKitBtn").textContent = tr("addKit");
+      el("fallbackCmdWrap").title = tr("fallbackTitle");
+      el("copyCmdBtn").textContent = tr("copyBtn");
+      el("kitClearBtn").textContent = tr("clearTitle");
+      el("logHeaderLabel").textContent = tr("logHeader");
+      el("refreshStatusBtn").textContent = tr("refreshStatus");
+    }
+
+    function setLanguage(lang) {
+      const next = lang === "en" ? "en" : "ru";
+      state.lang = next;
+      try { localStorage.setItem(LANG_STORAGE_KEY, next); } catch (_) {}
+      applyStaticTranslations();
+      if (state.lastStatusData) applyStatusData(state.lastStatusData);
+      else {
+        el("statusText").textContent = tr("statusChecking");
+        el("statusPill").title = tr("statusTitle");
+        renderConnBar(false);
+      }
+      renderAccounts();
+      renderCategories();
+      if (state.items.length) {
+        el("catalogMeta").textContent = tr("shownMeta")(state.filtered.length, state.items.length);
+        renderGrid();
+        renderDetail();
+      } else {
+        el("catalogMeta").textContent = tr("loadingCatalog");
+      }
+      renderKit();
+      refreshLog();
+    }
+
+    function esc(str) {
+      return String(str ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function iconUrl(filename) {
+      return filename ? `/icon/${encodeURIComponent(filename)}` : "";
+    }
+
+    function showToast(title, lines, kind = "ok") {
+      const box = el("toasts");
+      const node = document.createElement("div");
+      node.className = `toast ${kind}`;
+      const body = (lines || []).map((l) => `<div class="toast-line">${esc(l)}</div>`).join("");
+      node.innerHTML = `<div class="toast-title">${esc(title)}</div>${body}`;
+      box.appendChild(node);
+      setTimeout(() => {
+        node.style.opacity = "0";
+        node.style.transition = "opacity 0.25s";
+        setTimeout(() => node.remove(), 260);
+      }, 4200);
+    }
+
+    async function fetchJson(url, opts = {}) {
+      const r = await fetch(url, opts);
+      const data = await r.json();
+      return { status: r.status, data };
+    }
+
+    function applyStatusData(data) {
+      state.lastStatusData = data;
+      state.hostOnline = !!data.online;
+      state.hostStatusMsg = data.message || "";
+      if (data.connection_mode || data.connectionMode) {
+        state.connectionMode = data.connection_mode || data.connectionMode;
+      }
+      if (data.remote_url || data.remoteUrl) {
+        state.remoteUrl = data.remote_url || data.remoteUrl;
+      }
+      if (typeof data.has_remote_token === "boolean") state.hasRemoteToken = data.has_remote_token;
+      if (typeof data.hasRemoteToken === "boolean") state.hasRemoteToken = data.hasRemoteToken;
+      const pill = el("statusPill");
+      const modeTag = state.connectionMode === "remote" ? tr("statusRemoteTag") : "";
+      const target = data.active_host && data.admin_port ? `${data.active_host}:${data.admin_port}` : `:${data.admin_port || 18082}`;
+      pill.className = `status-pill ${state.hostOnline ? "online" : "offline"}`;
+      el("statusText").textContent = state.hostOnline
+        ? tr("statusOnline")(modeTag, target)
+        : tr("statusOffline")(modeTag, target);
+      pill.title = data.message || tr("statusTitle");
+      renderConnBar(false);
+    }
+
+    function renderConnBar(syncInputs = true) {
+      const isRemote = state.connectionMode === "remote";
+      el("connModeLocal").classList.toggle("active", !isRemote);
+      el("connModeRemote").classList.toggle("active", isRemote);
+      el("connRemoteUrl").style.display = isRemote ? "inline-block" : "none";
+      el("connRemoteToken").style.display = isRemote ? "inline-block" : "none";
+      el("connClearTokBtn").style.display = isRemote ? "inline-block" : "none";
+      if (syncInputs) {
+        el("connRemoteUrl").value = state.remoteUrl || "http://26.118.65.64:18082";
+        el("connRemoteToken").value = "";
+      }
+      el("connRemoteToken").placeholder = state.hasRemoteToken
+        ? tr("tokPlaceholderSaved")
+        : tr("tokPlaceholderNew");
+      el("connHint").textContent = isRemote
+        ? (state.hasRemoteToken ? tr("hintRemoteSaved") : tr("hintRemoteNeed"))
+        : tr("hintLocal");
+      el("connToggleBtn").textContent = isRemote ? tr("serverBtnRemote") : tr("serverBtn");
+    }
+
+    async function loadConnection() {
+      try {
+        const { data } = await fetchJson("/api/connection");
+        applyStatusData(data);
+        renderConnBar(true);
+      } catch (_) {}
+    }
+
+    async function saveConnection(clearToken = false) {
+      const body = {
+        mode: state.connectionMode,
+        remoteUrl: el("connRemoteUrl").value.trim(),
+        clearToken,
+      };
+      const tokVal = el("connRemoteToken").value.trim();
+      if (!clearToken && tokVal) body.remoteToken = tokVal;
+      try {
+        const { status, data } = await fetchJson("/api/connection", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (status !== 200 || !data.ok) {
+          showToast(tr("connErrTitle"), [data.message || data.error || `HTTP ${status}`], "err");
+          return;
+        }
+        el("connRemoteToken").value = "";
+        applyStatusData(data);
+        if (Array.isArray(data.accounts)) {
+          state.accounts = data.accounts;
+          renderAccounts();
+        }
+        showToast(
+          data.online ? tr("connOkTitle") : tr("connSavedOfflineTitle"),
+          [data.message || data.endpoint || ""],
+          data.online ? "ok" : "warn"
+        );
+      } catch (err) {
+        showToast(tr("reqErrTitle"), [String(err)], "err");
+      }
+    }
+
+    async function refreshStatus() {
+      try {
+        const { data } = await fetchJson("/api/status");
+        applyStatusData(data);
+      } catch (err) {
+        state.hostOnline = false;
+        el("statusPill").className = "status-pill offline";
+        el("statusText").textContent = tr("statusUiOffline");
+      }
+    }
+
+    async function loadAccounts() {
+      try {
+        const { data } = await fetchJson("/api/accounts");
+        if (Array.isArray(data.accounts) && data.accounts.length) {
+          const prev = new Set(state.selectedAccounts);
+          const merged = [...state.accounts];
+          for (const a of data.accounts) {
+            if (!merged.some((x) => x.toLowerCase() === a.toLowerCase())) merged.push(a);
+          }
+          state.accounts = merged;
+          if (prev.size === 0 && merged.length > 0) state.selectedAccounts.add(merged[0]);
+        }
+      } catch (_) {}
+      renderAccounts();
+    }
+
+    function getSelectedAccountsList() {
+      return state.accounts.filter((a) => state.selectedAccounts.has(a));
+    }
+
+    function renderAccounts() {
+      const bar = el("accountsBar");
+      const allSelected = state.accounts.length > 0 && state.accounts.every((a) => state.selectedAccounts.has(a));
+      let html = `<button class="acc-chip all-toggle ${allSelected ? "active" : ""}" data-all="1" type="button">
+        <span class="chk">${allSelected ? "✓" : "○"}</span>${esc(tr("allAccounts"))}
+      </button>`;
+      for (const acc of state.accounts) {
+        const active = state.selectedAccounts.has(acc);
+        html += `<button class="acc-chip ${active ? "active" : ""}" data-acc="${esc(acc)}" type="button">
+          <span class="chk">${active ? "✓" : "○"}</span>${esc(acc)}
+        </button>`;
+      }
+      bar.innerHTML = html;
+
+      bar.querySelectorAll("[data-all]").forEach((btn) => {
+        btn.onclick = () => {
+          if (allSelected) {
+            state.selectedAccounts.clear();
+          } else {
+            state.accounts.forEach((a) => state.selectedAccounts.add(a));
+          }
+          renderAccounts();
+          updateActionButtons();
+        };
+      });
+      bar.querySelectorAll("[data-acc]").forEach((btn) => {
+        btn.onclick = () => {
+          const acc = btn.getAttribute("data-acc");
+          if (state.selectedAccounts.has(acc)) state.selectedAccounts.delete(acc);
+          else state.selectedAccounts.add(acc);
+          renderAccounts();
+          updateActionButtons();
+        };
+      });
+
+      const selCount = getSelectedAccountsList().length;
+      el("selectedAccHint").textContent = tr("selectedAcc")(selCount);
+      updateActionButtons();
+    }
+
+    function addCustomAccount() {
+      const input = el("customAccInput");
+      const raw = input.value.trim();
+      if (!raw) return;
+      if (!/^[A-Za-z0-9_.\-]{1,32}$/.test(raw)) {
+        showToast(tr("invalidAccTitle"), [tr("invalidAccMsg")], "err");
+        return;
+      }
+      const existing = state.accounts.find((a) => a.toLowerCase() === raw.toLowerCase());
+      if (existing) {
+        state.selectedAccounts.add(existing);
+      } else {
+        state.accounts.push(raw);
+        state.selectedAccounts.add(raw);
+      }
+      input.value = "";
+      renderAccounts();
+    }
+
+    function renderCategories() {
+      const bar = el("categoryBar");
+      bar.innerHTML = state.categories.map((cat) => {
+        const shortLabel = catLabel(cat, true);
+        const active = cat === state.activeCategory ? "active" : "";
+        const cnt = state.counts[cat] ?? 0;
+        return `<button class="cat-pill ${active}" data-cat="${esc(cat)}" type="button">${esc(shortLabel)} <span class="cnt">${cnt}</span></button>`;
+      }).join("");
+
+      bar.querySelectorAll("[data-cat]").forEach((btn) => {
+        btn.onclick = () => {
+          state.activeCategory = btn.getAttribute("data-cat");
+          renderCategories();
+          applyFilter();
+        };
+      });
+    }
+
+    function applyFilter() {
+      const q = state.search.trim().toLowerCase();
+      state.filtered = state.items.filter((it) => {
+        if (state.activeCategory !== "Все" && it.category !== state.activeCategory) return false;
+        if (q) {
+          const hay = `${it.name} ${it.enName || ""} ${it.tech} ${Object.values(it.tiers || {}).join(" ")} ${(it.perkLabels || []).join(" ")} ${(it.perks || []).join(" ")} ${it.note || ""} ${it.category} ${CAT_EN[it.category] || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      el("catalogMeta").textContent = tr("shownMeta")(state.filtered.length, state.items.length);
+      renderGrid();
+      if (state.filtered.length > 0 && (!state.selectedItem || !state.filtered.some((x) => x.id === state.selectedItem.id))) {
+        selectItem(state.filtered[0], false);
+      } else if (state.filtered.length === 0) {
+        selectItem(null, false);
+      }
+    }
+
+    function renderGrid() {
+      const grid = el("itemGrid");
+      if (!state.filtered.length) {
+        grid.innerHTML = `<div class="empty-grid" style="grid-column:1/-1;">${esc(tr("emptyGrid"))}</div>`;
+        return;
+      }
+      grid.innerHTML = state.filtered.map((it) => {
+        const sel = state.selectedItem && state.selectedItem.id === it.id ? "selected" : "";
+        const title = itemTitle(it);
+        const catShort = catLabel(it.category, true);
+        const iconHtml = it.icon
+          ? `<img src="${iconUrl(it.icon)}" alt="${esc(title)}" loading="lazy" />`
+          : `<div class="no-icon-ph">${SILHOUETTE_SVG}<span>${esc(catShort)}</span></div>`;
+        const isTierVOnly = it.isWeapon && it.isAmplified && it.tierLabel === "V";
+        const tierBadge = it.tierLabel ? `<div class="tier-badge ${isTierVOnly ? "tier-v" : ""}">${esc(it.tierLabel)}</div>` : "";
+        const pLabels = itemPerkLabels(it);
+        const perksHtml = pLabels.length
+          ? `<div class="perk-chips">${pLabels.slice(0, 2).map((p) => `<span class="perk-chip">${esc(p)}</span>`).join("")}${pLabels.length > 2 ? `<span class="perk-chip">+${pLabels.length - 2}</span>` : ""}</div>`
+          : "";
+        const dot = (() => {
+          const r = String(it.rarity || "").toLowerCase();
+          const labels = {
+            common: state.lang === "en" ? "Common" : "Обычный",
+            uncommon: state.lang === "en" ? "Uncommon" : "Необычный",
+            rare: state.lang === "en" ? "Rare" : "Редкий",
+            epic: state.lang === "en" ? "Epic" : "Эпический",
+            legendary: state.lang === "en" ? "Legendary" : "Легендарный",
+            amplified: state.lang === "en" ? "Amplified" : "Усиленный",
+          };
+          if (r && labels[r]) {
+            return `<span class="card-dot rarity-${r}" title="${esc(labels[r])}"></span>`;
+          }
+          if (it.icon) {
+            return `<span class="card-dot" title="${esc(state.lang === "en" ? "No rarity" : "Без редкости")}"></span>`;
+          }
+          return "";
+        })();
+        return `<div class="card ${sel}" data-id="${it.id}">
+          <div class="card-icon">${tierBadge}${iconHtml}</div>
+          <div class="card-title" title="${esc(title)}">${esc(title)}</div>
+          ${perksHtml}
+          <div class="card-meta"><span class="card-cat">${esc(catShort)}</span>${dot}</div>
+        </div>`;
+      }).join("");
+
+      grid.querySelectorAll(".card").forEach((card) => {
+        const id = Number(card.getAttribute("data-id"));
+        card.onclick = () => {
+          const item = state.items.find((x) => x.id === id);
+          if (item) selectItem(item, true);
+        };
+        card.ondblclick = () => {
+          const item = state.items.find((x) => x.id === id);
+          if (item) {
+            selectItem(item, false);
+            addToKit();
+          }
+        };
+      });
+    }
+
+    function currentTech() {
+      const it = state.selectedItem;
+      if (!it) return "";
+      if (it.isWeapon && it.tiers && it.tiers[state.selectedTier]) return it.tiers[state.selectedTier];
+      return it.tech;
+    }
+
+    function currentIcon() {
+      const it = state.selectedItem;
+      if (!it) return null;
+      if (it.isWeapon && it.tierIcons && it.tierIcons[state.selectedTier]) return it.tierIcons[state.selectedTier];
+      return it.icon || null;
+    }
+
+    const DEFAULT_PRESETS = [1, 5, 10, 50, 100];
+    const CURRENCY_PRESETS = [1, 10, 100, 1000, 10000, 100000];
+    const LEVEL_PRESETS = [1, 10, 20, 35, 50, 75];
+
+    function clampLevel(val) {
+      const maxLvl = state.levelTotalXp.length || state.maxLevel || 75;
+      const n = parseInt(val, 10);
+      if (!Number.isFinite(n)) return 1;
+      return Math.max(1, Math.min(maxLvl, n));
+    }
+
+    function levelToTotalXp(lvl) {
+      const c = clampLevel(lvl);
+      if (state.levelTotalXp && state.levelTotalXp.length >= c) {
+        return Number(state.levelTotalXp[c - 1]) || 0;
+      }
+      return 0;
+    }
+
+    function formatXp(xp) {
+      return Number(xp || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    }
+
+    function renderPresets(presets) {
+      const group = el("presetGroup");
+      group.innerHTML = presets.map((v) => {
+        const lbl = v >= 1000 ? `${v / 1000}k` : String(v);
+        return `<button class="preset-btn" data-qty="${v}" type="button" title="${v}">${lbl}</button>`;
+      }).join("");
+      group.querySelectorAll(".preset-btn").forEach((b) => {
+        b.onclick = () => { el("qtyInput").value = b.getAttribute("data-qty"); updateActionButtons(); };
+      });
+    }
+
+    function selectItem(item, highlightGrid) {
+      state.selectedItem = item;
+      state.openModSlot = null;
+      if (item && item.isWeapon) {
+        const avail = ROMAN_TIERS.filter((t) => item.tiers && item.tiers[t]);
+        if (!avail.includes(state.selectedTier)) state.selectedTier = avail[0] || "I";
+      } else {
+        state.selectedTier = "I";
+      }
+      const mode = item ? (item.commandMode || "inventory_add") : "inventory_add";
+      const qtyInput = el("qtyInput");
+      if (mode === "experience_level") {
+        const maxLvl = state.levelTotalXp.length || state.maxLevel || 75;
+        qtyInput.min = "1";
+        qtyInput.max = String(maxLvl);
+        renderPresets(LEVEL_PRESETS);
+        qtyInput.value = String(clampLevel(item.defaultQty || maxLvl));
+      } else if (item && item.category === "Валюты") {
+        qtyInput.min = mode === "experience_set" ? "0" : "1";
+        qtyInput.max = "2000000000";
+        renderPresets(CURRENCY_PRESETS);
+        if (item.defaultQty) qtyInput.value = String(item.defaultQty);
+      } else {
+        qtyInput.min = "1";
+        qtyInput.max = "2000000000";
+        renderPresets(DEFAULT_PRESETS);
+        if (safeQty() > 1000) qtyInput.value = "1";
+      }
+      if (highlightGrid) {
+        document.querySelectorAll(".card.selected").forEach((c) => c.classList.remove("selected"));
+        if (item) {
+          const node = document.querySelector(`.card[data-id="${item.id}"]`);
+          if (node) node.classList.add("selected");
+        }
+      }
+      renderDetail();
+    }
+
+    function currentWeaponSlots() {
+      const tech = currentTech();
+      if (!tech || !state.weaponModSlots) return [];
+      return state.weaponModSlots[tech] || [];
+    }
+
+    function getSelectedModsList() {
+      const slots = currentWeaponSlots();
+      const out = [];
+      for (const s of slots) {
+        const picked = state.selectedMods[s.index];
+        if (picked && s.mods.some((m) => m.tech === picked)) {
+          out.push({ slot: s.index, tech: picked });
+        }
+      }
+      return out;
+    }
+
+    function getModsSpec() {
+      return getSelectedModsList().map((m) => `${m.slot}:${m.tech}`).join(",");
+    }
+
+    const MOD_STAT_META = {
+      BaseDispersion: { en: "Dispersion", ru: "Разброс", lowerIsBetter: true },
+      BurnRate: { en: "Burn", ru: "Износ", lowerIsBetter: true },
+      ClipSize: { en: "Mag", ru: "Магазин", lowerIsBetter: false },
+      DispersionRecoverySpeed: { en: "Disp. Recov.", ru: "Восст. разбр.", lowerIsBetter: true },
+      EquipTime: { en: "Equip", ru: "Доставание", lowerIsBetter: true },
+      FalloffDistance: { en: "Falloff", ru: "Падение", lowerIsBetter: true },
+      FireDispersionGain: { en: "Disp. Gain", ru: "Нарост разбр.", lowerIsBetter: true },
+      FireDispersionMax: { en: "Max Disp.", ru: "Макс. разбр.", lowerIsBetter: true },
+      FireRate: { en: "Fire Rate", ru: "Скоростр.", lowerIsBetter: false },
+      HorizontalRecoil: { en: "H. Recoil", ru: "Гор. отдача", lowerIsBetter: true },
+      LaunchSpeed: { en: "Velocity", ru: "Скорость", lowerIsBetter: false },
+      RecoilRecoveryTime: { en: "Rec. Time", ru: "Восст. отд.", lowerIsBetter: true },
+      UnequipTime: { en: "Unequip", ru: "Убирание", lowerIsBetter: true },
+      VerticalRecoil: { en: "V. Recoil", ru: "Верт. отдача", lowerIsBetter: true },
+      ZoomSpeed: { en: "ADS", ru: "Прицел.", lowerIsBetter: false },
+    };
+
+    const MOD_CHEVRON_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
+
+    function modIconFor(tech) {
+      return (tech && state.modIconByTech && state.modIconByTech[tech]) ? state.modIconByTech[tech] : "";
+    }
+
+    function parseModStatChips(note) {
+      if (!note) return [];
+      const lang = state.lang === "en" ? "en" : "ru";
+      return String(note).split(";").map((raw) => raw.trim()).filter(Boolean).map((part) => {
+        const mt = part.match(/^([A-Za-z][A-Za-z0-9_]*)\s+([+-]?\d+(?:\.\d+)?%?)$/);
+        if (!mt) return { text: part, cls: "neutral" };
+        const key = mt[1];
+        const valStr = mt[2];
+        const num = parseFloat(valStr);
+        const meta = MOD_STAT_META[key];
+        const label = meta ? meta[lang] : humanizeToken(key);
+        let cls = "neutral";
+        if (meta && Number.isFinite(num) && num !== 0) {
+          const isGood = meta.lowerIsBetter ? num < 0 : num > 0;
+          cls = isGood ? "buff" : "tradeoff";
+        }
+        return { text: `${valStr} ${label}`, cls };
+      });
+    }
+
+    function renderModChipsHtml(note, maxChips) {
+      const chips = parseModStatChips(note);
+      if (!chips.length) return "";
+      const shown = maxChips ? chips.slice(0, maxChips) : chips;
+      const extra = maxChips && chips.length > maxChips ? `<span class="mod-stat-chip neutral">+${chips.length - maxChips}</span>` : "";
+      return shown.map((c) => `<span class="mod-stat-chip ${c.cls}">${esc(c.text)}</span>`).join("") + extra;
+    }
+
+    function autoFillBestMods() {
+      const slots = currentWeaponSlots();
+      const next = {};
+      for (const s of slots) {
+        if (!s.mods || !s.mods.length) continue;
+        // Pick highest qualityLevel, then highest trailing tier number (_03 > _02 > _01)
+        const ranked = [...s.mods].sort((a, b) => {
+          const qd = (b.quality || 0) - (a.quality || 0);
+          if (qd !== 0) return qd;
+          const numA = parseInt((a.tech.match(/_(\d+)$/) || [0, 0])[1], 10) || 0;
+          const numB = parseInt((b.tech.match(/_(\d+)$/) || [0, 0])[1], 10) || 0;
+          if (numB !== numA) return numB - numA;
+          return a.name.localeCompare(b.name);
+        });
+        next[s.index] = ranked[0].tech;
+      }
+      state.selectedMods = next;
+      state.openModSlot = null;
+      renderModPicker();
+      updateActionButtons();
+    }
+
+    function clearMods() {
+      state.selectedMods = {};
+      state.openModSlot = null;
+      renderModPicker();
+      updateActionButtons();
+    }
+
+    function renderModPicker() {
+      const block = el("modsBlock");
+      const grid = el("modsGrid");
+      const slots = currentWeaponSlots();
+      if (!state.selectedItem || !slots.length) {
+        state.openModSlot = null;
+        block.style.display = "none";
+        grid.innerHTML = "";
+        return;
+      }
+      // Drop any selected mod that is no longer valid for this weapon/tier
+      const cleaned = {};
+      for (const s of slots) {
+        const cur = state.selectedMods[s.index];
+        if (cur && s.mods.some((m) => m.tech === cur)) cleaned[s.index] = cur;
+      }
+      state.selectedMods = cleaned;
+      if (state.openModSlot !== null && !slots.some((s) => s.index === state.openModSlot)) {
+        state.openModSlot = null;
+      }
+      block.style.display = "flex";
+      const clearTitle = state.lang === "en" ? "Remove mod" : "Снять мод";
+      grid.innerHTML = slots.map((s) => {
+        const cur = state.selectedMods[s.index] || "";
+        const selectedMod = cur ? s.mods.find((m) => m.tech === cur) : null;
+        const isOpen = state.openModSlot === s.index;
+        const selIcon = selectedMod ? modIconFor(selectedMod.tech) : "";
+        const thumbHtml = selectedMod && selIcon
+          ? `<div class="mod-slot-thumb"><img src="${iconUrl(selIcon)}" alt="${esc(modDisplayName(selectedMod))}" /></div>`
+          : `<div class="mod-slot-thumb empty">${selectedMod ? "•" : "+"}</div>`;
+        const selNameHtml = selectedMod
+          ? `<div class="mod-slot-name">${esc(modDisplayName(selectedMod))}</div>`
+          : `<div class="mod-slot-name muted">${esc(tr("noMod"))}</div>`;
+        const selSubHtml = selectedMod && selectedMod.note
+          ? `<div class="mod-slot-sub">${renderModChipsHtml(selectedMod.note, 3)}</div>`
+          : "";
+        const clearBtnHtml = selectedMod
+          ? `<span class="mod-slot-clear" role="button" tabindex="0" data-clear-slot="${s.index}" title="${esc(clearTitle)}">&times;</span>`
+          : "";
+
+        let listHtml = "";
+        if (isOpen) {
+          const noneOpt = `<button type="button" class="mod-opt ${!cur ? "active" : ""}" data-slot="${s.index}" data-tech="">
+            <div class="mod-opt-icon empty">&minus;</div>
+            <div class="mod-opt-body">
+              <div class="mod-opt-name muted">${esc(tr("noMod"))}</div>
+            </div>
+          </button>`;
+          const modOpts = s.mods.map((m) => {
+            const ic = modIconFor(m.tech);
+            const mname = modDisplayName(m);
+            const active = m.tech === cur;
+            const iconHtml = ic
+              ? `<div class="mod-opt-icon"><img src="${iconUrl(ic)}" alt="${esc(mname)}" /></div>`
+              : `<div class="mod-opt-icon empty">•</div>`;
+            const chipsHtml = m.note ? `<div class="mod-stat-chips">${renderModChipsHtml(m.note, 0)}</div>` : "";
+            return `<button type="button" class="mod-opt ${active ? "active" : ""}" data-slot="${s.index}" data-tech="${esc(m.tech)}">
+              ${iconHtml}
+              <div class="mod-opt-body">
+                <div class="mod-opt-name">${esc(mname)}</div>
+                ${chipsHtml}
+              </div>
+            </button>`;
+          }).join("");
+          listHtml = `<div class="mod-picker-list" data-slot-list="${s.index}">${noneOpt}${modOpts}</div>`;
+        }
+
+        return `<div class="mod-slot-row" data-slot-row="${s.index}">
+          <div class="mod-slot-label"><span>${esc(tr("slotLabel")(s.index, slotLabel(s)))}</span><span>${s.mods.length}</span></div>
+          <button type="button" class="mod-slot-trigger ${isOpen ? "open" : ""}" data-toggle-slot="${s.index}" aria-expanded="${isOpen ? "true" : "false"}">
+            ${thumbHtml}
+            <div class="mod-slot-info">
+              ${selNameHtml}
+              ${selSubHtml}
+            </div>
+            <div class="mod-slot-actions">
+              ${clearBtnHtml}
+              <span class="mod-slot-chev">${MOD_CHEVRON_SVG}</span>
+            </div>
+          </button>
+          ${listHtml}
+        </div>`;
+      }).join("");
+
+      grid.querySelectorAll(".mod-slot-trigger").forEach((btn) => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          const idx = Number(btn.getAttribute("data-toggle-slot"));
+          state.openModSlot = state.openModSlot === idx ? null : idx;
+          renderModPicker();
+        };
+      });
+      grid.querySelectorAll(".mod-slot-clear").forEach((clr) => {
+        const doClear = (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          const idx = Number(clr.getAttribute("data-clear-slot"));
+          delete state.selectedMods[idx];
+          if (state.openModSlot === idx) state.openModSlot = null;
+          renderModPicker();
+          updateActionButtons();
+        };
+        clr.onclick = doClear;
+        clr.onkeydown = (e) => {
+          if (e.key === "Enter" || e.key === " ") doClear(e);
+        };
+      });
+      grid.querySelectorAll(".mod-opt").forEach((opt) => {
+        opt.onclick = (e) => {
+          e.stopPropagation();
+          const idx = Number(opt.getAttribute("data-slot"));
+          const tech = opt.getAttribute("data-tech") || "";
+          if (tech) state.selectedMods[idx] = tech;
+          else delete state.selectedMods[idx];
+          state.openModSlot = null;
+          renderModPicker();
+          updateActionButtons();
+        };
+      });
+    }
+
+    function renderDetail() {
+      const it = state.selectedItem;
+      if (!it) {
+        el("detailName").textContent = tr("selectItem");
+        el("detailEnName").style.display = "none";
+        el("detailBadges").innerHTML = "";
+        el("detailPerks").innerHTML = "";
+        el("detailTech").textContent = "—";
+        el("previewBody").innerHTML = `<div class="no-icon-ph">${SILHOUETTE_SVG}<span>${esc(tr("noSelection"))}</span></div>`;
+        el("previewTierPill").style.display = "none";
+        el("previewIconFile").textContent = "";
+        el("tierSeg").querySelectorAll(".tier-btn").forEach((b) => { b.disabled = true; b.classList.remove("active"); });
+        renderModPicker();
+        updateActionButtons();
+        return;
+      }
+
+      const tech = currentTech();
+      const ic = currentIcon();
+      const title = itemTitle(it);
+      const sub = itemSubtitle(it);
+      el("detailName").textContent = title;
+      const enSub = el("detailEnName");
+      if (sub) {
+        enSub.style.display = "block";
+        enSub.textContent = sub;
+      } else {
+        enSub.style.display = "none";
+      }
+
+      let badges = `<span class="badge">${esc(catLabel(it.category, false))}</span>`;
+      if (it.isWeapon && it.tierLabel) badges += `<span class="badge cyan">${esc(tr("tiersBadge")(it.tierLabel))}</span>`;
+      if (it.note && state.lang === "ru") badges += `<span class="badge">${esc(it.note)}</span>`;
+      el("detailBadges").innerHTML = badges;
+      const pLabels = itemPerkLabels(it);
+      el("detailPerks").innerHTML = pLabels.length
+        ? pLabels.map((p) => `<span class="perk-chip">${esc(p)}</span>`).join("")
+        : "";
+      el("detailTech").textContent = tech;
+
+      if (ic) {
+        el("previewBody").innerHTML = `<img src="${iconUrl(ic)}" alt="${esc(title)}" />`;
+        const isExact = it.isWeapon && it.exactTiers && it.exactTiers[state.selectedTier];
+        el("previewIconFile").textContent = `${ic}${it.isWeapon ? (isExact ? " [exact]" : " [fallback]") : ""}`;
+      } else {
+        el("previewBody").innerHTML = `<div class="no-icon-ph">${SILHOUETTE_SVG}<span>${esc(tr("iconMissing"))}</span></div>`;
+        el("previewIconFile").textContent = tr("noIcon");
+      }
+
+      const pill = el("previewTierPill");
+      if (it.isWeapon) {
+        pill.style.display = "block";
+        pill.textContent = tr("tierWord")(state.selectedTier);
+      } else {
+        pill.style.display = "none";
+      }
+
+      el("tierSeg").querySelectorAll(".tier-btn").forEach((btn) => {
+        const t = btn.getAttribute("data-tier");
+        const avail = it.isWeapon && it.tiers && !!it.tiers[t];
+        btn.disabled = !avail;
+        btn.classList.toggle("active", avail && t === state.selectedTier);
+      });
+
+      renderModPicker();
+      updateActionButtons();
+    }
+
+    function safeQty() {
+      const it = state.selectedItem;
+      const mode = it ? (it.commandMode || "inventory_add") : "inventory_add";
+      if (mode === "experience_level") {
+        return clampLevel(el("qtyInput").value);
+      }
+      const minVal = mode === "experience_set" ? 0 : 1;
+      const n = parseInt(el("qtyInput").value, 10);
+      return Number.isFinite(n) ? Math.max(minVal, Math.min(2000000000, n)) : minVal;
+    }
+
+    function updateActionButtons() {
+      const it = state.selectedItem;
+      const mode = it ? (it.commandMode || "inventory_add") : "inventory_add";
+      const accs = getSelectedAccountsList();
+      const qty = safeQty();
+      const giveBtn = el("giveBtn");
+      const addBtn = el("addKitBtn");
+      const kitBtn = el("giveKitBtn");
+      const qtyBlock = el("qtyBlock");
+      const qtyLabel = el("qtyLabel");
+      const xpHint = el("xpHint");
+
+      qtyBlock.style.opacity = mode === "skills_reset" ? "0.45" : "1";
+      qtyBlock.style.pointerEvents = mode === "skills_reset" ? "none" : "auto";
+      if (mode === "experience_level") {
+        const totalXp = levelToTotalXp(qty);
+        qtyLabel.textContent = tr("qtyLevelLabel");
+        xpHint.style.display = "block";
+        xpHint.textContent = tr("xpHint")(qty, formatXp(totalXp));
+      } else if (mode === "experience_set") {
+        qtyLabel.textContent = tr("qtyXpLabel");
+        xpHint.style.display = "none";
+      } else if (mode === "skills_reset") {
+        qtyLabel.textContent = tr("qtyNoneLabel");
+        xpHint.style.display = "none";
+      } else {
+        qtyLabel.textContent = tr("qtyLabel");
+        xpHint.style.display = "none";
+      }
+
+      giveBtn.disabled = !it || accs.length === 0 || state.busy;
+      addBtn.disabled = !it;
+      kitBtn.disabled = state.kit.length === 0 || accs.length === 0 || state.busy;
+
+      if (mode === "skills_reset") {
+        giveBtn.textContent = accs.length > 1
+          ? tr("resetSkillsMulti")(accs.length)
+          : tr("resetSkills");
+      } else {
+        giveBtn.textContent = accs.length > 1
+          ? tr("giveMulti")(accs.length)
+          : tr("giveNow");
+      }
+      kitBtn.textContent = accs.length > 1
+        ? tr("giveKitMulti")(accs.length)
+        : tr("giveKit");
+
+      const sampleAcc = accs[0] || "raider";
+      if (!it) {
+        el("fallbackCmd").textContent = `inventory ${sampleAcc} add — ${qty}`;
+      } else if (mode === "experience_level") {
+        el("fallbackCmd").textContent = `experience ${sampleAcc} set ${levelToTotalXp(qty)}`;
+      } else if (mode === "experience_set") {
+        el("fallbackCmd").textContent = `experience ${sampleAcc} set ${qty}`;
+      } else if (mode === "skills_reset") {
+        el("fallbackCmd").textContent = `skills ${sampleAcc} reset`;
+      } else {
+        const mods = getSelectedModsList();
+        const cmds = [`inventory ${sampleAcc} add ${currentTech()} ${qty}`];
+        for (const m of mods) {
+          cmds.push(`inventory ${sampleAcc} add ${m.tech} ${qty}`);
+        }
+        el("fallbackCmd").textContent = cmds.join("; ");
+      }
+    }
+
+    async function giveNow() {
+      const it = state.selectedItem;
+      const accounts = getSelectedAccountsList();
+      if (!it || !accounts.length || state.busy) return;
+      const mode = it.commandMode || "inventory_add";
+      const mods = mode === "inventory_add" ? getSelectedModsList() : [];
+      const effQty = safeQty();
+      state.busy = true;
+      updateActionButtons();
+      try {
+        const { data } = await fetchJson("/api/give", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            accounts,
+            tech: currentTech(),
+            tier: it.isWeapon ? state.selectedTier : null,
+            qty: effQty,
+            commandMode: mode,
+            mods: mods.length ? mods : undefined,
+          }),
+        });
+        const lines = (data.results || []).map((r) => `${r.ok ? "✓" : "✕"} ${r.account}: ${r.message}`);
+        const modSuffix = mods.length ? ` ${tr("modShort")(mods.length)}` : "";
+        const tName = itemTitle(it);
+        const actionLabel = mode === "skills_reset"
+          ? `${tName}`
+          : (mode === "experience_level"
+            ? `${tName}: ${tr("levelShort")(safeQty())} (${formatXp(levelToTotalXp(safeQty()))} XP)`
+            : (mode === "experience_set" ? `${tName} = ${safeQty()} XP` : `${tName}${it.isWeapon ? " " + state.selectedTier : ""}${modSuffix} ×${effQty}`));
+        if (data.all_ok) {
+          showToast(tr("giveOkTitle")(actionLabel), lines, "ok");
+        } else if (data.delivered > 0) {
+          showToast(tr("givePartialTitle")(data.delivered, data.delivered + data.failed), lines, "warn");
+        } else {
+          showToast(tr("giveFailTitle"), lines.length ? lines : [data.error || "Error"], "err");
+        }
+        await refreshLog();
+        await refreshStatus();
+      } catch (err) {
+        showToast(tr("reqErrTitle"), [String(err)], "err");
+      } finally {
+        state.busy = false;
+        updateActionButtons();
+      }
+    }
+
+    function addToKit() {
+      const it = state.selectedItem;
+      if (!it) return;
+      const tier = it.isWeapon ? state.selectedTier : null;
+      const tech = currentTech();
+      const mode = it.commandMode || "inventory_add";
+      const mods = mode === "inventory_add" ? getSelectedModsList() : [];
+      const qty = safeQty();
+      const tName = itemTitle(it);
+      const baseName = tier ? `${tName} ${tier}` : tName;
+      const name = mods.length ? `${baseName} ${tr("modShort")(mods.length)}` : baseName;
+      state.kit.push({ name, tech, tier, qty, commandMode: mode, mods: mods.length ? mods : undefined });
+      renderKit();
+      const qtyTxt = mode === "experience_level" ? `${tr("levelShort")(qty)} (${formatXp(levelToTotalXp(qty))} XP)` : `×${qty}`;
+      showToast(tr("kitAddedTitle"), [`${name} ${qtyTxt}`], "ok");
+    }
+
+    function renderKit() {
+      const card = el("kitCard");
+      if (!state.kit.length) {
+        card.style.display = "none";
+        updateActionButtons();
+        return;
+      }
+      card.style.display = "flex";
+      el("kitTitle").textContent = tr("kitTitle")(state.kit.length);
+      el("kitList").innerHTML = state.kit.map((k, idx) => `
+        <div class="kit-item">
+          <span class="ki-name" title="${esc(k.tech)}">${esc(k.name)}</span>
+          <span class="ki-qty">${k.commandMode === "experience_level" ? tr("levelShort")(k.qty) : `×${k.qty}`}</span>
+          <button type="button" data-rm="${idx}" title="${esc(tr("removeTitle"))}">×</button>
+        </div>
+      `).join("");
+      el("kitList").querySelectorAll("[data-rm]").forEach((btn) => {
+        btn.onclick = () => {
+          state.kit.splice(Number(btn.getAttribute("data-rm")), 1);
+          renderKit();
+        };
+      });
+      updateActionButtons();
+    }
+
+    async function giveKit() {
+      const accounts = getSelectedAccountsList();
+      if (!state.kit.length || !accounts.length || state.busy) return;
+      state.busy = true;
+      updateActionButtons();
+      try {
+        const { data } = await fetchJson("/api/give-batch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ accounts, items: state.kit }),
+        });
+        const summaryLines = (data.results || []).slice(0, 6).map((r) => `${r.ok ? "✓" : "✕"} ${r.account} · ${r.name}: ${r.message}`);
+        if ((data.results || []).length > 6) summaryLines.push(tr("kitMoreOps")((data.results || []).length - 6));
+        if (data.all_ok) {
+          showToast(tr("kitOkTitle")(data.delivered), summaryLines, "ok");
+        } else if (data.delivered > 0) {
+          showToast(tr("kitPartialTitle")(data.delivered, data.delivered + data.failed), summaryLines, "warn");
+        } else {
+          showToast(tr("kitFailTitle"), summaryLines, "err");
+        }
+        await refreshLog();
+        await refreshStatus();
+      } catch (err) {
+        showToast(tr("reqErrTitle"), [String(err)], "err");
+      } finally {
+        state.busy = false;
+        updateActionButtons();
+      }
+    }
+
+    async function refreshLog() {
+      try {
+        const { data } = await fetchJson("/api/log");
+        const list = data.log || [];
+        const box = el("logList");
+        if (!list.length) {
+          box.innerHTML = `<div style="color:var(--muted);font-size:11.5px;">${esc(tr("emptyLog"))}</div>`;
+          return;
+        }
+        box.innerHTML = list.slice(0, 40).map((entry) => `
+          <div class="log-entry ${entry.ok ? "ok" : "err"}">
+            <div class="le-top">
+              <span>${entry.ok ? "✓" : "✕"} ${esc(entry.account)} · ${esc(entry.name)} ×${entry.qty}</span>
+              <span style="color:var(--muted);font-weight:500;">${esc(entry.time)}</span>
+            </div>
+            <div class="le-msg">${esc(entry.message)}</div>
+          </div>
+        `).join("");
+      } catch (_) {}
+    }
+
+    function wireEvents() {
+      const searchInput = el("searchInput");
+      const searchClear = el("searchClear");
+      searchInput.oninput = () => {
+        state.search = searchInput.value;
+        searchClear.style.display = state.search ? "block" : "none";
+        applyFilter();
+      };
+      searchClear.onclick = () => {
+        searchInput.value = "";
+        state.search = "";
+        searchClear.style.display = "none";
+        applyFilter();
+        searchInput.focus();
+      };
+
+      el("customAccAdd").onclick = addCustomAccount;
+      el("customAccInput").onkeydown = (e) => { if (e.key === "Enter") addCustomAccount(); };
+
+      el("tierSeg").querySelectorAll(".tier-btn").forEach((btn) => {
+        btn.onclick = () => {
+          if (btn.disabled) return;
+          state.selectedTier = btn.getAttribute("data-tier");
+          renderDetail();
+        };
+      });
+
+      el("qtyDec").onclick = () => {
+        const it = state.selectedItem;
+        const mode = it ? (it.commandMode || "inventory_add") : "inventory_add";
+        const minVal = mode === "experience_set" ? 0 : 1;
+        el("qtyInput").value = Math.max(minVal, safeQty() - 1);
+        updateActionButtons();
+      };
+      el("qtyInc").onclick = () => {
+        const it = state.selectedItem;
+        const mode = it ? (it.commandMode || "inventory_add") : "inventory_add";
+        const maxVal = mode === "experience_level" ? (state.levelTotalXp.length || state.maxLevel || 75) : 2000000000;
+        el("qtyInput").value = Math.min(maxVal, safeQty() + 1);
+        updateActionButtons();
+      };
+      el("qtyInput").oninput = () => updateActionButtons();
+      document.querySelectorAll(".preset-btn").forEach((b) => {
+        b.onclick = () => { el("qtyInput").value = b.getAttribute("data-qty"); updateActionButtons(); };
+      });
+
+      el("giveBtn").onclick = giveNow;
+      el("addKitBtn").onclick = addToKit;
+      el("giveKitBtn").onclick = giveKit;
+      el("kitClearBtn").onclick = () => { state.kit = []; renderKit(); };
+      el("modsBestBtn").onclick = autoFillBestMods;
+      el("modsClearBtn").onclick = clearMods;
+
+      el("copyCmdBtn").onclick = async () => {
+        const txt = el("fallbackCmd").textContent;
+        try {
+          await navigator.clipboard.writeText(txt);
+          showToast(tr("copiedTitle"), [txt], "ok");
+        } catch (_) {
+          showToast(tr("copyFailTitle"), [txt], "warn");
+        }
+      };
+
+      el("langRuBtn").onclick = () => setLanguage("ru");
+      el("langEnBtn").onclick = () => setLanguage("en");
+
+      el("statusPill").onclick = async () => { await refreshStatus(); await loadAccounts(); };
+      el("refreshStatusBtn").onclick = async () => { await refreshStatus(); await loadAccounts(); };
+
+      el("connToggleBtn").onclick = () => {
+        const bar = el("connBar");
+        const isOpen = bar.classList.toggle("open");
+        el("connToggleBtn").classList.toggle("active", isOpen);
+        if (isOpen) renderConnBar(true);
+      };
+      el("connModeLocal").onclick = () => {
+        state.connectionMode = "local";
+        renderConnBar(false);
+      };
+      el("connModeRemote").onclick = () => {
+        state.connectionMode = "remote";
+        renderConnBar(false);
+        el("connRemoteUrl").focus();
+      };
+      el("connSaveBtn").onclick = () => saveConnection(false);
+      el("connClearTokBtn").onclick = () => saveConnection(true);
+      el("connRemoteUrl").onkeydown = (e) => { if (e.key === "Enter") saveConnection(false); };
+      el("connRemoteToken").onkeydown = (e) => { if (e.key === "Enter") saveConnection(false); };
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && state.openModSlot !== null) {
+          state.openModSlot = null;
+          renderModPicker();
+          return;
+        }
+        if (e.key === "/" && document.activeElement.tagName !== "INPUT") {
+          e.preventDefault();
+          searchInput.focus();
+        }
+      });
+
+      document.addEventListener("click", (e) => {
+        if (state.openModSlot !== null && !e.target.closest(".mods-block")) {
+          state.openModSlot = null;
+          renderModPicker();
+        }
+      });
+    }
+
+    function sendHeartbeat() {
+      fetch("/api/heartbeat", { method: "POST", keepalive: true }).catch(() => {});
+    }
+
+    function sendShutdownBeacon() {
+      try {
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon("/api/shutdown", "");
+        } else {
+          fetch("/api/shutdown", { method: "POST", keepalive: true }).catch(() => {});
+        }
+      } catch (_) {}
+    }
+
+    async function init() {
+      applyStaticTranslations();
+      wireEvents();
+      sendHeartbeat();
+      setInterval(sendHeartbeat, 3000);
+      window.addEventListener("pagehide", sendShutdownBeacon);
+      window.addEventListener("beforeunload", sendShutdownBeacon);
+      renderAccounts();
+      const { data } = await fetchJson("/api/catalog");
+      state.items = data.items || [];
+      state.modIconByTech = {};
+      for (const it of state.items) {
+        if (it && it.tech && it.icon) state.modIconByTech[it.tech] = it.icon;
+      }
+      state.categories = data.categories || [];
+      state.counts = data.counts || {};
+      state.levelTotalXp = Array.isArray(data.levelTotalXp) ? data.levelTotalXp : [];
+      state.maxLevel = Number.isFinite(data.maxLevel) ? data.maxLevel : 75;
+      state.weaponModSlots = data.weaponModSlots && typeof data.weaponModSlots === "object" ? data.weaponModSlots : {};
+      renderCategories();
+      applyFilter();
+      await loadConnection();
+      await loadAccounts();
+      await refreshLog();
+      setInterval(refreshStatus, 8000);
+    }
+
+    init().catch((err) => {
+      el("catalogMeta").textContent = tr("loadError") + err;
+    });
+  </script>
+</body>
+</html>
