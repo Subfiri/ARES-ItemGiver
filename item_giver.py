@@ -136,6 +136,32 @@ SUPPORTED_ICON_EXTS = {".png"}
 # Items explicitly excluded from catalog & granting
 BLOCKED_TECH_NAMES: set[str] = {
     "DA_Item_BasicMeleeWeapon",  # Raider Tool / Инструмент рейдера
+    # Ungrantable via ARES-Host (excluded ItemCategory 16/17/19) AND no icon
+    "DA_Item_Currency_BattlePassPoints",  # Cred (cat=17)
+    "DA_Item_OutpostRoomsInstalled",  # cat=19
+    "DA_Item_RoundsExtracted",  # cat=19
+    "DA_Item_RoundsPlayed",  # cat=19
+    "DA_Item_XP_Points",  # cat=17
+    "DA_Item_Currency_ExpeditionReward",  # Expedition Rewards (cat=17)
+    "DA_Item_Currency_LiveEvent03",  # Merits (cat=17)
+    "DA_Item_Currency_LiveEvent04",  # Merits (cat=17)
+    "DA_Item_Currency_LiveEvent05",  # Merits (cat=17)
+    "DA_Item_Currency_LiveEvent06",  # Merits (cat=17)
+    "DA_Item_Currency_LiveEventCurrency",  # Merits (cat=17)
+    "DA_Item_Currency_SubwayPromoA",  # Merits (cat=17)
+    "DA_Item_Currency_SubwayPromoB",  # Merits (cat=17)
+    "DA_Item_Currency_SubwayPromoC",  # Merits (cat=17)
+    "DA_Item_Currency_WinterEvent",  # Merits (cat=17)
+    "DA_Item_Currency_BaseRewardPassPoints",  # Reward Pass Points (cat=17)
+    "DA_Item_Currency_FlickeringFlamesRewardPassPoints",  # Reward Pass Points (cat=17)
+    "DA_Item_Currency_FrozenTrailRewardPassPoints",  # Reward Pass Points (cat=17)
+    "DA_Item_Currency_LegacyRewardPassPoints",  # Reward Pass Points (cat=17)
+    "DA_Item_Currency_MilestonePoints",  # Reward Pass Points (cat=17)
+    "DA_Item_ResourceGenerator_01",  # Scrappy (cat=16)
+    "DA_Item_ResourceGenerator_02",  # Scrappy (cat=16)
+    "DA_Item_ResourceGenerator_03",  # Scrappy (cat=16)
+    "DA_Item_ResourceGenerator_04",  # Scrappy (cat=16)
+    "DA_Item_ResourceGenerator_05",  # Scrappy (cat=16)
 }
 
 # Verified exact icon aliases (tech_name -> lowercase icon stem without .png)
