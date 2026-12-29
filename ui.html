@@ -1337,6 +1337,8 @@
     }
     .log-entry.ok { border-left-color: var(--ok); }
     .log-entry.err { border-left-color: var(--err); }
+    .log-entry.pickable { cursor: pointer; transition: border-color 0.14s, background 0.14s; }
+    .log-entry.pickable:hover { background: var(--surface-2); border-color: var(--accent); }
     .log-entry .le-top {
       display: flex;
       justify-content: space-between;
@@ -1515,12 +1517,213 @@
         max-height: 48vh;
       }
     }
+    /* Shared catalog controls */
+    :root { color-scheme: dark; --muted: #a5b3c4; --border: #303d4e; --accent: #ffb955; }
+    .topbar { flex-wrap: wrap; height: auto; gap: 8px; }
+    .search-wrap { min-width: min(270px,100%); }
+    .search-input { min-height: 38px; }
+    .workspace > *, .strip-row > *, .stepper input, .field { min-width: 0; }
+    .filter-strip { max-height: 30vh; overflow-y: auto; }
+    .filter-strip, .grid-scroll, .detail-panel, .catalog-pane, .side-pane, .log-list {
+      scrollbar-width: thin; scrollbar-color: #455469 transparent;
+    }
+    button, input, select { font-family: inherit; }
+    button { transition: background-color .14s, border-color .14s, box-shadow .14s; }
+    button:not(:disabled):hover { filter: brightness(1.12); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    button[aria-busy=true] { opacity: .92; cursor: progress; }
+    button[aria-busy=true]::before {
+      content: ""; display: inline-block; width: .8em; height: .8em; margin-right: 7px;
+      border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+      animation: waiting .75s linear infinite;
+    }
+    @keyframes waiting { to { transform: rotate(360deg); } }
+    :is(button,input,select,[tabindex]):focus-visible { outline: 2px solid #73d6ff; outline-offset: 2px; }
+    .card.selected, .arc-card.selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+    .preset-btn[aria-pressed=true], .qty-choice[aria-pressed=true] {
+      background: var(--accent-dim); border-color: var(--accent); color: var(--accent);
+    }
+    .toast { overflow-wrap: anywhere; max-width: calc(100vw - 32px); border-radius: 12px; }
+    .toast.err, .toast.warn { border-left: 4px solid #ff877a; }
+    .toast.ok { border-left: 4px solid #56d794; }
+    .toast.warn { border-color: var(--accent); }
+    .toasts { max-height: 50vh; overflow-y: auto; }
+    .status-pill { max-width: 100%; }
+    #statusText { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    @media (max-width: 1020px) {
+      .search-wrap { flex: 1 0 100%; max-width: none; }
+      .topbar, .filter-strip { padding: 10px 12px; }
+    }
+    @media (max-width: 780px), (max-height: 540px) {
+      html, body { height: auto; overflow: auto; }
+      body { display: block; }
+      .workspace { display: block; overflow: visible; }
+      .grid-scroll, .catalog-pane { max-height: 46vh; min-height: 170px; padding: 12px; }
+      .detail-panel, .side-pane { max-height: none; overflow: visible; border: 0; border-top: 1px solid var(--border); }
+      .detail-inner, .side-pane { padding: 12px; }
+      .item-grid, .arc-grid { grid-template-columns: repeat(auto-fill,minmax(min(155px,100%),1fr)); gap: 8px; }
+      .filter-strip { max-height: max(160px,32vh); }
+      #catRow, #categoryBar, #accountsBar, #playerChips {
+        flex-wrap: nowrap !important; overflow-x: auto; max-width: 100%; padding: 4px; scrollbar-width: thin;
+      }
+      :is(#catRow,#categoryBar,#accountsBar,#playerChips) > * { flex-shrink: 0; }
+      #raidSelect, .conn-bar input { min-width: 0 !important; max-width: 100%; }
+      .modal { max-height: 92vh; overflow: auto; max-width: 94vw; }
+      .toast { min-width: 0; }
+      .brand { flex: 1 0 100%; }
+      .search-wrap { flex-basis: 100%; max-width: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      button[aria-busy=true]::before { animation: none; }
+      button, .card, .arc-card { transition: none; }
+    }
+    #recentChoices:not([hidden]) {
+      display: flex; gap: 6px; align-items: center; flex: none; max-width: 100%;
+      overflow-x: auto; scrollbar-width: thin; padding: 4px; color: var(--muted); font-size: 12px;
+    }
+    #recentChoices button {
+      flex: none; max-width: 165px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+      padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border-hi);
+      font-size: 12px; cursor: pointer; background: var(--surface-2); color: var(--text);
+    }
+    #recentChoices button:hover { border-color: var(--accent); color: var(--accent); }
+    .stepper input, #qtyInput, #distInput { font-variant-numeric: tabular-nums; }
+    .detail-inner { min-width: 0; }
+    .qty-row { flex-wrap: wrap; }
+    .preset-group { flex: 1 0 100%; flex-wrap: wrap; }
+    .stepper { width: 100%; }
+    .stepper input { flex: 1; }
+    .preset-btn { min-width: 40px; }
+    .tech-id, .le-msg, .conn-hint { overflow-wrap: anywhere; }
+    @media (max-width: 780px) {
+      .preview-stage { height: 124px; }
+      .strip-row > :is(#categoryBar,#accountsBar,#catRow,#playerChips):not(:empty) { flex: 1 0 100%; }
+    }
+    /* Item Giver — catalog and inspection panel */
+    :root {
+      --bg: #090f16; --surface: #111b26; --surface-2: #192736; --surface-3: #23364a;
+      --border: #2a3a4b; --border-hi: #415972; --muted: #a2b6cb; --text: #f1f6fc;
+      --accent: #ffc363; --accent-dim: #ffc3631c;
+    }
+    .topbar {
+      background: linear-gradient(100deg,#1d2e3d,#101a26 48%,#132331);
+      box-shadow: inset 0 2px #ffc363; padding-block: 14px;
+    }
+    .brand { font-size: 18px; letter-spacing: -.4px; }
+    .brand-badge { background: none; color: var(--accent); box-shadow: none; }
+    .search-input { background: #09131e; border-color: #364c62; border-radius: 18px; }
+    .filter-strip { background: #101a25; gap: 10px; }
+    #accountsBar { flex: 1 1 55%; }
+    #accountsBar .acc-chip { border-radius: 7px; min-height: 27px; }
+    #accountsBar .acc-chip.active { color: #78edda; border-color: #399a91; background: #163937; box-shadow: none; }
+    #selectedAccHint, #catalogMeta { font-variant-numeric: tabular-nums; color: #afc7dc; }
+    .filter-strip > .strip-row:last-child { border-top: 1px solid var(--border); padding-top: 9px; }
+    .cat-pill { font-size: 13px; border-radius: 7px; min-height: 32px; }
+    .cat-pill.active { color: #171a20; background: var(--accent); border-color: var(--accent); }
+    .cat-pill.active .cnt { color: #fff2cb; background: #523814; }
+    .grid-scroll { background: radial-gradient(ellipse at top left,#172938,transparent 65%),var(--bg); }
+    .card, .preview-stage { --tone: 108,168,204; }
+    [data-rarity=common] { --tone: 153,179,202; }
+    [data-rarity=uncommon] { --tone: 65,215,151; }
+    [data-rarity=rare] { --tone: 76,160,255; }
+    [data-rarity=epic] { --tone: 180,120,255; }
+    [data-rarity=legendary] { --tone: 255,209,75; }
+    [data-rarity=amplified] { --tone: 255,132,62; }
+    .card { padding: 0 0 11px; gap: 6px; background: #131e2b; border-radius: 12px; }
+    .card > :not(.card-icon) { margin-inline: 12px; }
+    .card-icon, .preview-stage {
+      background:
+        radial-gradient(ellipse at 50% 65%,rgba(var(--tone),.20),transparent 76%),
+        linear-gradient(#a5dfff08 1px,transparent 1px) center/24px 24px,
+        linear-gradient(90deg,#a5dfff08 1px,transparent 1px) center/24px 24px,
+        #0c1520;
+    }
+    .card-icon { margin-bottom: 4px; padding: 12px; border: 0; border-radius: 0; border-bottom: 1px solid rgba(var(--tone),.32); }
+    .card-icon::after {
+      content: ""; position: absolute; bottom: 0; left: 12px; width: 32px; height: 3px;
+      background: rgb(var(--tone)); box-shadow: 0 0 12px rgba(var(--tone),.52);
+    }
+    .card-title { font-size: 14px; line-height: 1.3; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    .card-meta { margin-top: auto; font-size: 12px; }
+    .tier-badge { top: 9px; right: 9px; color: #e7eff9; border-color: #516176; font-family: var(--mono); }
+    .card:hover { border-color: rgba(var(--tone),.85); background: #1b2b3a; }
+    .card.selected { background: #31291f; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent),0 6px 18px #0005; }
+    .card.selected .card-title { color: #ffda93; }
+    .card.selected .card-icon { --tone: 255,184,75; }
+    .card.selected::after {
+      content: "✓"; position: absolute; top: 9px; left: 9px; border-radius: 50%; color: #1a2027;
+      background: var(--accent); font: bold 14px/22px var(--sans); width: 22px; text-align: center;
+    }
+    .item-symbol { width: 58px; height: 58px; color: var(--accent); filter: drop-shadow(0 4px 10px #ffb84b40); }
+    #previewBody .item-symbol { width: 80%; height: 80%; }
+    .detail-panel { background: linear-gradient(165deg,#1c3040,#111b26 48%); }
+    .preview-stage { border-color: rgba(var(--tone),.42); height: clamp(135px,19vh,208px); padding: 21px; }
+    .preview-stage::after {
+      content: ""; position: absolute; inset: 10px; pointer-events: none;
+      background: linear-gradient(var(--accent),var(--accent)) top right/18px 2px,
+        linear-gradient(var(--accent),var(--accent)) top right/2px 18px,
+        linear-gradient(var(--accent),var(--accent)) bottom left/18px 2px,
+        linear-gradient(var(--accent),var(--accent)) bottom left/2px 18px;
+      background-repeat: no-repeat;
+    }
+    .detail-head h2 { font-size: 21px; letter-spacing: -.35px; }
+    #tierBlock[hidden], #detailNote[hidden] { display: none; }
+    #detailNote {
+      margin-top: 9px; padding: 10px 12px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere;
+      border-left: 3px solid #5cccd9; background: #14303d; color: #c9eaf5; border-radius: 4px 8px 8px 4px;
+    }
+    #detailNote.warning { background: #382d1e; border-color: var(--accent); color: #ffe2ad; }
+    #detailNote.warning::before { content: "⚠ "; color: var(--accent); }
+    .tech-id { background: transparent; border: 0; padding: 3px 0; color: var(--muted); }
+    #giveBtn { background: linear-gradient(110deg,#ffcf7b,#ffa832); box-shadow: 0 4px 14px #ffad3326; }
+    @media (max-width: 780px) {
+      .preview-stage { height: 122px; }
+      .card-icon { height: 104px; }
+      .filter-strip { gap: 6px; }
+      .cat-pill { min-height: 30px; }
+    }
+    /* Attachment workbench */
+    .mod-modal-backdrop { background: #030911cf; backdrop-filter: blur(7px); }
+    .mod-modal { background: #0c1520; border-color: #405467; box-shadow: 0 28px 96px #000c; }
+    .mod-modal-head { background: linear-gradient(115deg,#203649,#121e2c 75%); border-top: 3px solid var(--accent); }
+    .mod-modal-title { font-size: 19px; letter-spacing: -.3px; }
+    .mod-modal-sub { font-size: 13px; color: #b9cedf; }
+    .mod-modal-search { background: #0a1420; border-color: #385064; }
+    .mod-modal-body { scrollbar-width: thin; }
+    .mod-modal-grid { grid-template-columns: repeat(auto-fit,minmax(min(220px,100%),1fr)); }
+    .mod-card { position: relative; flex-direction: column; align-items: stretch; padding: 0 0 14px; gap: 12px;
+      background: #152231; min-width: 0; overflow: hidden; }
+    .mod-card-icon { width: 100%; height: 116px; padding: 16px; border: none; border-radius: 0;
+      background: radial-gradient(ellipse,#2a465d80,transparent 75%),
+        linear-gradient(#a5dfff09 1px,transparent 1px) center/20px 20px,
+        linear-gradient(90deg,#a5dfff09 1px,transparent 1px) center/20px 20px,#0b1621; }
+    .mod-card-icon img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 6px 7px #0009); }
+    .mod-card-body { padding: 0 14px; }
+    .mod-card-name { font-size: 15px; }
+    .mod-card .mod-stat-chip { font-size: 12px; padding: 4px 7px; border-radius: 6px; }
+    .mod-card.active { border-color: var(--accent); background: #30291e; }
+    .mod-card.active .mod-card-icon { background-color: #483621; }
+    .mod-card.active::after { content: "✓"; position: absolute; top: 10px; right: 12px; color: #161b22;
+      background: var(--accent); width: 24px; line-height: 24px; border-radius: 50%; text-align: center; font-weight: bold; }
+    .mod-card.is-none { grid-column: 1/-1; flex-direction: row; align-items: center; padding: 9px 14px; min-height: 48px; gap: 0; }
+    .mod-card.is-none .mod-card-icon { width: 28px; height: 28px; padding: 0; border-radius: 50%; }
+    .mod-card.is-none .mod-card-name { font-size: 13px; color: var(--text); }
+    .mod-card:not(.is-none):only-child { max-width: 350px; }
+    .mod-modal-empty { grid-column: 1/-1; }
+    @media(max-width:600px) {
+      .mod-modal-controls { width:100%; min-width:0; }
+      .mod-modal-search-wrap { flex:1; min-width:0; }
+      .mod-modal-search { width:100%; min-width:0; }
+      .mod-card:not(.is-none) { flex-direction:row; align-items:center; padding:8px 0 8px 8px; gap:0; }
+      .mod-card:not(.is-none) .mod-card-icon { width:64px; height:64px; padding:6px; border-radius:8px; }
+      .mod-card.active .mod-card-body { padding-right:42px; }
+    }
   </style>
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <div class="brand-badge">A</div>
+      <div class="brand-badge" aria-hidden="true"><svg viewBox="0 0 36 36" width="32" height="32" fill="currentColor"><path d="M2 31 15 5h6l13 26h-7L18 13 9 31zM14 31l4-9 4 9z"/></svg></div>
       <div>ARES <span class="sub">Item Giver</span></div>
     </div>
 
@@ -1541,7 +1744,7 @@
         <circle cx="11" cy="11" r="7"></circle>
         <path d="M20 20l-3.5-3.5"></path>
       </svg>
-      <input id="searchInput" class="search-input" type="text" placeholder="Поиск по названию, tech ID, статам…  (/)" autocomplete="off" />
+      <input id="searchInput" aria-keyshortcuts="/" class="search-input" type="text" placeholder="Название, ID или свойство  (/)" autocomplete="off" />
       <button id="searchClear" class="search-clear" title="Очистить">×</button>
     </div>
   </header>
@@ -1582,6 +1785,7 @@
 
     <aside class="detail-panel">
       <div class="detail-inner">
+        <div id="recentChoices" hidden></div>
         <div class="preview-stage" id="previewStage">
           <div id="previewTierPill" class="preview-tier-pill"></div>
           <div id="previewBody"></div>
@@ -1592,6 +1796,7 @@
           <div class="en-sub" id="detailEnName" style="display:none;"></div>
           <div class="detail-badges" id="detailBadges"></div>
           <div class="perk-chips" id="detailPerks" style="margin-top:6px;"></div>
+          <div id="detailNote" hidden></div>
           <div class="tech-id" id="detailTech">—</div>
         </div>
 
@@ -1619,13 +1824,13 @@
 
         <div class="field-block" id="qtyBlock">
           <div class="qty-head">
-            <label id="qtyLabel">Количество</label>
+            <label id="qtyLabel" for="qtyInput">Количество</label>
             <span id="stackHint" class="stack-hint" style="display:none;"></span>
           </div>
           <div class="qty-row">
             <div class="stepper">
               <button id="qtyDec" type="button">−</button>
-              <input id="qtyInput" type="number" min="0" max="2000000000" value="1" />
+              <input id="qtyInput" required type="number" min="0" max="2000000000" value="1" />
               <button id="qtyInc" type="button">+</button>
             </div>
             <div class="preset-group" id="presetGroup">
@@ -1692,9 +1897,29 @@
     </div>
   </div>
 
-  <div id="toasts" class="toasts"></div>
+  <div id="toasts" role="status" aria-live="polite" class="toasts"></div>
 
   <script>
+    function matchText(value) {
+      return String(value).toLowerCase().replaceAll("ё", "е").replace(/[_./-]+/g, " ");
+    }
+
+    function cardKeys(card) {
+      card.tabIndex = 0;
+      card.setAttribute("role", "button");
+      card.setAttribute("aria-pressed", card.classList.contains("selected"));
+      card.onkeydown = e => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        if (e.repeat) return;
+        card.click();
+        const qty = document.getElementById("qtyInput");
+        if (!qty.disabled) { qty.focus(); qty.select(); }
+        else document.getElementById("giveBtn").focus();
+      };
+    }
+
+
     const ROMAN_TIERS = ["I", "II", "III", "IV", "V"];
     const LANG_STORAGE_KEY = "ares_item_giver_lang";
     const SILHOUETTE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -1730,7 +1955,7 @@
         serverBtn: "⚙ Сервер",
         serverBtnRemote: "⚙ Удалённый",
         serverBtnTitle: "Локальный / удалённый сервер ARES-Host",
-        searchPlaceholder: "Поиск по названию, tech ID, статам…  (/)",
+        searchPlaceholder: "Название, ID или свойство  (/)",
         clearTitle: "Очистить",
         modeLocal: "Локальный",
         modeRemote: "Удалённый",
@@ -1775,7 +2000,7 @@
         modsClear: "Очистить",
         modsClearTitle: "Снять все выбранные моды",
         slotLabel: (idx, lbl) => `Слот ${idx}: ${lbl}`,
-        noMod: "— Без мода —",
+        noMod: "Без модификации",
         modSearchPlaceholder: "Поиск мода…",
         modEmptySearch: "Моды по запросу не найдены.",
         modCloseTitle: "Закрыть (Esc)",
@@ -1822,7 +2047,7 @@
         serverBtn: "⚙ Server",
         serverBtnRemote: "⚙ Remote",
         serverBtnTitle: "Local / remote ARES-Host server",
-        searchPlaceholder: "Search by name, tech ID, stats…  (/)",
+        searchPlaceholder: "Name, ID or attribute  (/)",
         clearTitle: "Clear",
         modeLocal: "Local",
         modeRemote: "Remote",
@@ -1867,7 +2092,7 @@
         modsClear: "Clear",
         modsClearTitle: "Remove all selected mods",
         slotLabel: (idx, lbl) => `Slot ${idx}: ${lbl}`,
-        noMod: "— No mod —",
+        noMod: "No attachment",
         modSearchPlaceholder: "Search mod…",
         modEmptySearch: "No mods match your search.",
         modCloseTitle: "Close (Esc)",
@@ -1998,7 +2223,11 @@
       el("langRuBtn").classList.toggle("active", state.lang === "ru");
       el("langEnBtn").classList.toggle("active", state.lang === "en");
       el("connToggleBtn").title = tr("serverBtnTitle");
-      el("searchInput").placeholder = tr("searchPlaceholder");
+      document.getElementById("searchInput").placeholder = tr("searchPlaceholder");
+      document.getElementById("searchInput").setAttribute("aria-label", document.getElementById("searchInput").placeholder);
+      document.getElementById("searchClear").setAttribute("aria-label", state.lang === "en" ? "Clear search" : "Очистить поиск");
+      document.getElementById("giveBtn").setAttribute("aria-keyshortcuts", "Enter");
+      document.getElementById("qtyInput").title = state.lang === "en" ? "Enter to send" : "Enter — отправить";
       el("searchClear").title = tr("clearTitle");
       el("connModeLocal").textContent = tr("modeLocal");
       el("connModeRemote").textContent = tr("modeRemote");
@@ -2068,12 +2297,19 @@
         node.style.opacity = "0";
         node.style.transition = "opacity 0.25s";
         setTimeout(() => node.remove(), 260);
-      }, 4200);
+      }, kind === "ok" ? 4200 : 8500);
     }
 
     async function fetchJson(url, opts = {}) {
-      const r = await fetch(url, opts);
-      const data = await r.json();
+      const r = await fetch(url, opts).catch(() => {
+        throw new Error(state.lang === "en"
+          ? "Connection lost. Check the log before retrying."
+          : "Нет связи с панелью. Перед повтором проверьте журнал.");
+      });
+      const data = await r.json().catch(() => {
+        throw new Error("HTTP " + r.status + (state.lang === "en" ? " · Invalid response" : " · Некорректный ответ сервера"));
+      });
+      if (!r.ok && !data.error && !data.message) data.error = "HTTP " + r.status + " " + r.statusText;
       return { status: r.status, data };
     }
 
@@ -2271,36 +2507,52 @@
       });
     }
 
+    const searchIndex = new WeakMap();
     function applyFilter() {
-      const q = state.search.trim().toLowerCase();
-      state.filtered = state.items.filter((it) => {
+      const terms = matchText(state.search).trim().split(/\s+/);
+      state.filtered = state.items.filter(it => {
         if (state.activeCategory !== "Все" && it.category !== state.activeCategory) return false;
-        if (q) {
-          const hay = `${it.name} ${it.enName || ""} ${it.tech} ${Object.values(it.tiers || {}).join(" ")} ${(it.perkLabels || []).join(" ")} ${(it.perks || []).join(" ")} ${it.note || ""} ${it.category} ${CAT_EN[it.category] || ""}`.toLowerCase();
-          if (!hay.includes(q)) return false;
+        if (!terms[0]) return true;
+        if (!searchIndex.has(it)) {
+          searchIndex.set(it, matchText([it.id, it.assetId, it.name, it.enName, it.tech, ...Object.values(it.tiers || {}),
+            ...(it.perkLabels || []), ...(it.perks || []), it.note, englishNote(it.note), it.category, CAT_EN[it.category]].join(" ")));
         }
-        return true;
+        return terms.every(term => searchIndex.get(it).includes(term));
       });
+      el("itemGrid").parentElement.scrollTop = 0;
       el("catalogMeta").textContent = tr("shownMeta")(state.filtered.length, state.items.length);
-      renderGrid();
       if (state.filtered.length > 0 && (!state.selectedItem || !state.filtered.some((x) => x.id === state.selectedItem.id))) {
         selectItem(state.filtered[0], false);
       } else if (state.filtered.length === 0) {
         selectItem(null, false);
       }
+      renderGrid();
+    }
+
+    function fallbackArt(it, label) {
+      const symbols = {
+        DA_Item_GrindCurrency: '<ellipse cx="30" cy="20" rx="20" ry="9"/><path d="M10 20v24c0 12 40 12 40 0V20M10 28c0 12 40 12 40 0M10 36c0 12 40 12 40 0"/><path d="m24 20 6-3 6 3-6 3z"/>',
+        skills_reset: '<path d="M12 25a21 21 0 1 1 1 17M12 10v15h15"/><path d="m32 20 4 8 9 2-7 6 1 9-7-4-8 4 2-9-7-6 9-2z"/>',
+        experience_level: '<path d="m10 29 22-18 22 18-7 6-15-12-15 12zM10 47l22-18 22 18-7 6-15-12-15 12z"/>'
+      };
+      const shape = symbols[it.tech] || symbols[it.commandMode];
+      if (!shape) return '<div class="no-icon-ph">' + SILHOUETTE_SVG + '<span>' + esc(label) + '</span></div>';
+      return '<svg class="item-symbol" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">' + shape + '</svg>';
     }
 
     function renderGrid() {
       const grid = el("itemGrid");
       if (!state.filtered.length) {
-        const hasSearch = Boolean((state.search || "").trim());
+        const hasSearch = Boolean(state.search) || state.activeCategory !== "Все";
         const resetBtn = hasSearch
-          ? `<button type="button" class="icon-btn" id="emptyResetSearch">${esc(state.lang === "en" ? "Clear search" : "Сбросить поиск")}</button>`
+          ? `<button type="button" class="icon-btn" id="emptyResetSearch">${esc(state.lang === "en" ? "Reset filters" : "Сбросить фильтры")}</button>`
           : "";
         grid.innerHTML = `<div class="empty-grid" style="grid-column:1/-1;">${SILHOUETTE_SVG}<div>${esc(tr("emptyGrid"))}</div>${resetBtn}</div>`;
         const rb = el("emptyResetSearch");
         if (rb) {
           rb.onclick = () => {
+            state.activeCategory = "Все";
+            renderCategories();
             state.search = "";
             el("searchInput").value = "";
             el("searchClear").style.display = "none";
@@ -2315,7 +2567,7 @@
         const catShort = catLabel(it.category, true);
         const iconHtml = it.icon
           ? `<img src="${iconUrl(it.icon)}" alt="${esc(title)}" loading="lazy" />`
-          : `<div class="no-icon-ph">${SILHOUETTE_SVG}<span>${esc(catShort)}</span></div>`;
+          : fallbackArt(it, catShort);
         const isTierVOnly = it.isWeapon && it.isAmplified && it.tierLabel === "V";
         const tierBadge = it.tierLabel ? `<div class="tier-badge ${isTierVOnly ? "tier-v" : ""}">${esc(it.tierLabel)}</div>` : "";
         const pLabels = itemPerkLabels(it);
@@ -2340,7 +2592,7 @@
           }
           return "";
         })();
-        return `<div class="card ${sel}" data-id="${it.id}">
+        return `<div class="card ${sel}" data-id="${it.id}" data-rarity="${esc(String(it.rarity || "").toLowerCase())}">
           <div class="card-icon">${tierBadge}${iconHtml}</div>
           <div class="card-title" title="${esc(title)}">${esc(title)}</div>
           ${perksHtml}
@@ -2349,6 +2601,7 @@
       }).join("");
 
       grid.querySelectorAll(".card").forEach((card) => {
+        cardKeys(card);
         const id = Number(card.getAttribute("data-id"));
         card.onclick = () => {
           const item = state.items.find((x) => x.id === id);
@@ -2435,7 +2688,7 @@
         renderPresets(CURRENCY_PRESETS);
         if (item.defaultQty) qtyInput.value = String(item.defaultQty);
       } else {
-        qtyInput.min = "1";
+        qtyInput.min = mode === "experience_set" ? "0" : "1";
         qtyInput.max = "2000000000";
         renderPresets(DEFAULT_PRESETS);
         const ms = (item && item.maxStack) ? Number(item.maxStack) : 1;
@@ -2443,10 +2696,10 @@
         else if (safeQty() > 1000) qtyInput.value = String(ms);
       }
       if (highlightGrid) {
-        document.querySelectorAll(".card.selected").forEach((c) => c.classList.remove("selected"));
+        document.querySelectorAll(".card.selected").forEach(c => { c.classList.remove("selected"); c.setAttribute("aria-pressed", "false"); });
         if (item) {
           const node = document.querySelector(`.card[data-id="${item.id}"]`);
-          if (node) node.classList.add("selected");
+          if (node) { node.classList.add("selected"); node.setAttribute("aria-pressed", "true"); }
         }
       }
       renderDetail();
@@ -2556,6 +2809,10 @@
     }
 
     function closeModModal() {
+      const previous = state.openModSlot;
+      if (previous !== null) queueMicrotask(() => {
+        document.querySelector('[data-toggle-slot="' + previous + '"]')?.focus({preventScroll:true});
+      });
       state.openModSlot = null;
       state.modSearch = "";
       const backdrop = el("modModalBackdrop");
@@ -2599,16 +2856,17 @@
       clearEl.style.display = state.modSearch ? "block" : "none";
 
       const cur = state.selectedMods[slot.index] || "";
-      const q = (state.modSearch || "").trim().toLowerCase();
-      const filteredMods = q
-        ? slot.mods.filter((m) => {
-            const name = modDisplayName(m).toLowerCase();
-            const rawName = (m.name || "").toLowerCase();
-            const note = (m.note || "").toLowerCase();
-            const tech = (m.tech || "").toLowerCase();
-            return name.includes(q) || rawName.includes(q) || note.includes(q) || tech.includes(q);
-          })
-        : slot.mods;
+      const q = matchText(state.modSearch || "").trim();
+      const terms = q.split(/\s+/);
+      const filteredMods = !q ? slot.mods : slot.mods.filter(m => {
+        const text = matchText([modDisplayName(m), m.name, m.enName, m.tech, m.note,
+          ...parseModStatChips(m.note).map(c => c.text)].join(" "));
+        return terms.every(term => text.includes(term));
+      });
+      if (q) subEl.textContent = wName + " · " + filteredMods.length + " / " + slot.mods.length;
+      searchEl.setAttribute("aria-label", searchEl.placeholder);
+      closeEl.setAttribute("aria-label", closeEl.title);
+      gridEl.parentElement.scrollTop = 0;
 
       const noneCard = !q
         ? `<button type="button" class="mod-card is-none ${!cur ? "active" : ""}" data-slot="${slot.index}" data-tech="">
@@ -2643,6 +2901,7 @@
       }
 
       gridEl.querySelectorAll(".mod-card").forEach((card) => {
+        card.setAttribute("aria-pressed", card.classList.contains("active"));
         card.onclick = () => {
           const idx = Number(card.getAttribute("data-slot"));
           const tech = card.getAttribute("data-tech") || "";
@@ -2749,7 +3008,32 @@
       }
     }
 
+    const noteTranslations = new Map([
+      ["Щит", "Shield"], ["Валюта", "Currency"], ["Гаджет", "Gadget"],
+      ["Сальваж / материал", "Salvage / material"], ["Лечение / ремкомплект", "Healing / repair kit"],
+      ["Усиленное (тир V)", "Amplified (tier V)"], ["Усиленный вариант (тир V)", "Amplified variant (tier V)"],
+      ["Станция мастерской (workshop.json). Выдача через inventory add.", "Workshop station (workshop.json). Granted via inventory add."],
+      ["Кошелёк ARES-Host (inventory add). Основная валюта.", "Main currency in the ARES-Host wallet. Granted via inventory add."],
+      ["Кошелёк (inventory add DA_Item_Currency_Hard). Если не добавлен в menu-currency.json, Host отклонит.",
+       "The host will reject inventory add DA_Item_Currency_Hard if Raider Tokens are missing from menu-currency.json."],
+      ["Кошелёк мастерской (inventory add DA_Item_Currency_ResearchPoints).", "Workshop wallet (inventory add DA_Item_Currency_ResearchPoints)."],
+      ["Очки пропуска (inventory add DA_Item_Currency_BattlePassPoints).", "Pass points (inventory add DA_Item_Currency_BattlePassPoints)."],
+      ["Бесплатный возврат всех потраченных очков навыков (skills <acc> reset). Действует со следующего входа/рейда.",
+       "Refund all spent skill points for free (skills <acc> reset). Takes effect on the next login or raid."]
+    ]);
+
+    function englishNote(note) {
+      if (!note) return "";
+      if (noteTranslations.has(note)) return noteTranslations.get(note);
+      const levels = note.match(/выберите уровень ([\d–-]+) (\(experience .+?\))\. Уровень (\d+) = (.+ XP\.)/);
+      if (levels) return "ARES-Host cannot grant skill points directly. Choose a level from " + levels[1] + " " + levels[2] + ". Level " + levels[3] + " = " + levels[4];
+      return note.replace(/^Оружие \(тиры /, "Weapon (tiers ");
+    }
+
     function renderDetail() {
+      el("tierBlock").hidden = !state.selectedItem?.isWeapon;
+      el("detailNote").hidden = true;
+      el("previewStage").dataset.rarity = (state.selectedItem?.rarity || "").toLowerCase();
       const it = state.selectedItem;
       if (!it) {
         el("detailName").textContent = tr("selectItem");
@@ -2781,7 +3065,17 @@
       const isStation = it.commandMode === "station_add";
       let badges = `<span class="badge">${esc(catLabel(it.category, false))}</span>`;
       if (it.isWeapon && it.tierLabel) badges += `<span class="badge cyan">${esc(isStation ? tr("stationLevelsBadge")(it.tierLabel) : tr("tiersBadge")(it.tierLabel))}</span>`;
-      if (it.note && state.lang === "ru") badges += `<span class="badge">${esc(it.note)}</span>`;
+      if (it.note) {
+        const note = el("detailNote");
+        note.hidden = false;
+        note.classList.toggle("warning", it.tech === "DA_Item_Currency_Hard");
+        const localized = state.lang === "en" ? englishNote(it.note) : it.note;
+        if (it.category === "Моды") {
+          note.innerHTML = '<div class="mod-stat-chips">' + renderModChipsHtml(it.note, 0) + '</div>';
+        } else {
+          note.textContent = localized;
+        }
+      }
       el("detailBadges").innerHTML = badges;
       const pLabels = itemPerkLabels(it);
       el("detailPerks").innerHTML = pLabels.length
@@ -2792,7 +3086,7 @@
       if (ic) {
         el("previewBody").innerHTML = `<img src="${iconUrl(ic)}" alt="${esc(title)}" />`;
       } else {
-        el("previewBody").innerHTML = `<div class="no-icon-ph">${SILHOUETTE_SVG}<span>${esc(tr("iconMissing"))}</span></div>`;
+        el("previewBody").innerHTML = fallbackArt(it, tr("iconMissing"));
       }
 
       const tierLbl = el("tierBlockLabel");
@@ -2844,6 +3138,8 @@
       const xpHint = el("xpHint");
 
       const qtyLocked = mode === "skills_reset" || mode === "station_add";
+      qtyBlock.querySelectorAll("input,button").forEach(control => control.disabled = qtyLocked);
+      qtyBlock.querySelectorAll(".preset-btn").forEach(b => b.setAttribute("aria-pressed", !qtyLocked && Number(b.dataset.qty) === qty));
       qtyBlock.style.opacity = qtyLocked ? "0.45" : "1";
       qtyBlock.style.pointerEvents = qtyLocked ? "none" : "auto";
       if (mode === "experience_level") {
@@ -2862,6 +3158,9 @@
         xpHint.style.display = "none";
       }
 
+      const missingAccount = state.lang === "en" ? "Select an account" : "Выберите аккаунт";
+      giveBtn.title = !it ? tr("selectItem") : !accs.length ? missingAccount : tr("giveNow");
+      kitBtn.title = !accs.length ? missingAccount : tr("giveKit");
       giveBtn.disabled = !it || accs.length === 0 || state.busy;
       addBtn.disabled = !it;
       kitBtn.disabled = state.kit.length === 0 || accs.length === 0 || state.busy;
@@ -2879,6 +3178,7 @@
         ? tr("giveKitMulti")(accs.length)
         : tr("giveKit");
 
+      if (state.pendingButton) state.pendingButton.textContent = state.lang === "en" ? "Sending…" : "Отправка…";
       const MAX_STACK_CALLS = 50;
       function splitIntoStacks(q, maxStack) {
         const qtyVal = Math.max(1, Math.floor(Number(q) || 1));
@@ -2972,15 +3272,31 @@
         .replace(/^Выдано$/, "Granted");
     }
 
+    function beginDelivery(id) {
+      state.busy = true;
+      state.pendingButton = el(id);
+      state.pendingButton.setAttribute("aria-busy", "true");
+      state.startedAt = performance.now();
+      updateActionButtons();
+    }
+
+    async function finishDelivery() {
+      await new Promise(resolve => setTimeout(resolve, Math.max(0, 600 - (performance.now() - state.startedAt))));
+      state.pendingButton.removeAttribute("aria-busy");
+      state.pendingButton = null;
+      state.busy = false;
+      updateActionButtons();
+    }
+
     async function giveNow() {
       const it = state.selectedItem;
       const accounts = getSelectedAccountsList();
-      if (!it || !accounts.length || state.busy) return;
+      if (!it || !accounts.length || state.busy || !el("qtyInput").reportValidity()) return;
       const mode = it.commandMode || "inventory_add";
       const mods = mode === "inventory_add" ? getSelectedModsList() : [];
       const effQty = safeQty();
-      state.busy = true;
-      updateActionButtons();
+      const sentTier = state.selectedTier;
+      beginDelivery("giveBtn");
       try {
         const { data } = await fetchJson("/api/give", {
           method: "POST",
@@ -3001,28 +3317,27 @@
         const actionLabel = mode === "skills_reset"
           ? `${tName}`
           : (mode === "experience_level"
-            ? `${tName}: ${tr("levelShort")(safeQty())} (${formatXp(levelToTotalXp(safeQty()))} XP)`
-            : (mode === "experience_set" ? `${tName} = ${safeQty()} XP` : `${tName}${it.isWeapon ? " " + state.selectedTier : ""}${modSuffix} ×${effQty}`));
+            ? `${tName}: ${tr("levelShort")(effQty)} (${formatXp(levelToTotalXp(effQty))} XP)`
+            : (mode === "experience_set" ? `${tName} = ${effQty} XP` : `${tName}${it.isWeapon ? " " + sentTier : ""}${modSuffix} ×${effQty}`));
         if (data.all_ok) {
           showToast(tr("giveOkTitle")(actionLabel), lines, "ok");
         } else if (data.delivered > 0) {
           showToast(tr("givePartialTitle")(data.delivered, data.delivered + data.failed), lines, "warn");
         } else {
-          showToast(tr("giveFailTitle"), lines.length ? lines : [translateLogMessage(data.error || "Error")], "err");
+          showToast(tr("giveFailTitle"), lines.length ? lines : [translateLogMessage(data.error || data.message || tr("reqErrTitle"))], "err");
         }
         await refreshLog();
         await refreshStatus();
       } catch (err) {
         showToast(tr("reqErrTitle"), [String(err)], "err");
       } finally {
-        state.busy = false;
-        updateActionButtons();
+        await finishDelivery();
       }
     }
 
     function addToKit() {
       const it = state.selectedItem;
-      if (!it) return;
+      if (!it || !el("qtyInput").reportValidity()) return;
       const tier = it.isWeapon ? state.selectedTier : null;
       const tech = currentTech();
       const mode = it.commandMode || "inventory_add";
@@ -3084,8 +3399,7 @@
     async function giveKit() {
       const accounts = getSelectedAccountsList();
       if (!state.kit.length || !accounts.length || state.busy) return;
-      state.busy = true;
-      updateActionButtons();
+      beginDelivery("giveKitBtn");
       try {
         const { data } = await fetchJson("/api/give-batch", {
           method: "POST",
@@ -3099,15 +3413,14 @@
         } else if (data.delivered > 0) {
           showToast(tr("kitPartialTitle")(data.delivered, data.delivered + data.failed), summaryLines, "warn");
         } else {
-          showToast(tr("kitFailTitle"), summaryLines, "err");
+          showToast(tr("kitFailTitle"), summaryLines.length ? summaryLines : [data.error || data.message || tr("reqErrTitle")], "err");
         }
         await refreshLog();
         await refreshStatus();
       } catch (err) {
         showToast(tr("reqErrTitle"), [String(err)], "err");
       } finally {
-        state.busy = false;
-        updateActionButtons();
+        await finishDelivery();
       }
     }
 
@@ -3123,24 +3436,85 @@
       return base;
     }
 
+    function findItemByTech(tech) {
+      if (!tech) return null;
+      return state.items.find(it => it.tech === tech || Object.values(it.tiers || {}).includes(tech)) || null;
+    }
+
+    function selectItemFromLog(choice, tech) {
+      if (!choice) return;
+      state.activeCategory = "Все";
+      state.search = "";
+      document.getElementById("searchInput").value = "";
+      renderCategories();
+      el("searchClear").style.display = "none";
+      if (choice.isWeapon && choice.tiers && tech) {
+        const matchedTier = Object.entries(choice.tiers).find(([, t]) => t === tech);
+        if (matchedTier) state.selectedTier = matchedTier[0];
+      }
+      selectItem(choice, false);
+      applyFilter();
+      const card = document.querySelector(".card.selected");
+      if (card) card.scrollIntoView({ block: "nearest" });
+    }
+
+    function renderRecent(entries) {
+      const row = document.getElementById("recentChoices");
+      row.textContent = state.lang === "en" ? "Recent" : "Недавние";
+      const seen = new Set();
+      for (const entry of entries) {
+        if (!entry.ok || !entry.tech) continue;
+        const choice = findItemByTech(entry.tech);
+        if (!choice || seen.has(choice)) continue;
+        seen.add(choice);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = itemTitle(choice);
+        button.title = (state.lang === "en" ? "Select only · " : "Только выбрать · ") + button.textContent;
+        button.onclick = () => selectItemFromLog(choice, entry.tech);
+        row.appendChild(button);
+        if (seen.size === 5) break;
+      }
+      row.hidden = !seen.size;
+    }
+
     async function refreshLog() {
       try {
         const { data } = await fetchJson("/api/log");
         const list = data.log || [];
+        renderRecent(list);
         const box = el("logList");
         if (!list.length) {
           box.innerHTML = `<div style="color:var(--muted);font-size:11.5px;">${esc(tr("emptyLog"))}</div>`;
           return;
         }
-        box.innerHTML = list.slice(0, 40).map((entry) => `
-          <div class="log-entry ${entry.ok ? "ok" : "err"}">
+        const pickHint = state.lang === "en" ? "Select only" : "Только выбрать";
+        box.innerHTML = list.slice(0, 40).map((entry) => {
+          const canPick = Boolean(entry.ok && entry.tech && findItemByTech(entry.tech));
+          const attrs = canPick
+            ? ` role="button" tabindex="0" data-pick-tech="${esc(entry.tech)}" title="${esc(pickHint)}"`
+            : "";
+          return `
+          <div class="log-entry ${entry.ok ? "ok" : "err"}${canPick ? " pickable" : ""}"${attrs}>
             <div class="le-top">
               <span>${entry.ok ? "✓" : "✕"} ${esc(entry.account)} · ${esc(formatLogEntryName(entry))} ×${entry.qty}</span>
               <span style="color:var(--muted);font-weight:500;">${esc(entry.time)}</span>
             </div>
             <div class="le-msg">${esc(translateLogMessage(entry.message))}</div>
-          </div>
-        `).join("");
+          </div>`;
+        }).join("");
+        box.querySelectorAll(".log-entry.pickable").forEach((node) => {
+          const pick = () => {
+            const tech = node.getAttribute("data-pick-tech") || "";
+            selectItemFromLog(findItemByTech(tech), tech);
+          };
+          node.onclick = pick;
+          node.onkeydown = (e) => {
+            if (e.key !== "Enter" && e.key !== " ") return;
+            e.preventDefault();
+            if (!e.repeat) pick();
+          };
+        });
       } catch (_) {}
     }
 
@@ -3237,6 +3611,21 @@
       const modCloseBtn = el("modModalClose");
       const modSearchInput = el("modModalSearch");
       const modSearchClear = el("modModalSearchClear");
+      modBackdrop.addEventListener("keydown", e => {
+        if (e.isComposing) return;
+        if (e.target === modSearchInput && ["Enter", "ArrowDown"].includes(e.key)) {
+          e.preventDefault();
+          if (!e.repeat) modBackdrop.querySelector(".mod-card:not(.is-none)")?.focus();
+        }
+        if (e.key === "Tab") {
+          const controls = [...modBackdrop.querySelectorAll("input,button")].filter(node => node.offsetWidth && !node.disabled);
+          const first = controls[0], last = controls.at(-1);
+          if (e.shiftKey && e.target === first || !e.shiftKey && e.target === last) {
+            e.preventDefault();
+            (e.shiftKey ? last : first).focus();
+          }
+        }
+      });
       if (modCloseBtn) modCloseBtn.onclick = () => closeModModal();
       if (modBackdrop) {
         modBackdrop.onclick = (e) => {
@@ -3261,12 +3650,24 @@
       }
 
       window.addEventListener("keydown", (e) => {
+        if (e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === "Enter" && state.openModSlot === null) {
+          if (e.target === searchInput) {
+            e.preventDefault();
+            document.querySelector("#itemGrid .card")?.focus();
+          } else if (e.target === el("qtyInput")) {
+            e.preventDefault();
+            el("giveBtn").click();
+          }
+        }
+        const activeTag = (document.activeElement && document.activeElement.tagName || "").toLowerCase();
+        const isEditable = activeTag === "input" || activeTag === "textarea" || activeTag === "select";
         if (e.key === "Escape") {
           if (state.openModSlot !== null) {
             closeModModal();
             return;
           }
-          if (document.activeElement === searchInput && searchInput.value) {
+          if (searchInput.value && (document.activeElement === searchInput || !isEditable)) {
             searchInput.value = "";
             state.search = "";
             searchClear.style.display = "none";
@@ -3278,7 +3679,7 @@
             return;
           }
         }
-        if (e.key === "/" && state.openModSlot === null && document.activeElement.tagName !== "INPUT") {
+        if (e.key === "/" && state.openModSlot === null && !isEditable) {
           e.preventDefault();
           searchInput.focus();
         }
